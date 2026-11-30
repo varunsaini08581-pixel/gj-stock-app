@@ -88,7 +88,7 @@ function drawLaptop(box, r, m) {
   const right = h('div', { class: 'card' }, h('h3', { text: T.healthBlock }), kv([[T.fScanMode, lbl('SCAN_MODE', it.scanMode)], [T.fSeal, it.sealNo], [T.fVerified, lbl('VERIFIED', it.verified)],
     [T.fLastScan, it.lastPendriveScan ? fmtDT(it.lastPendriveScan) + (it.lastPendriveBy ? ' — ' + userName(it.lastPendriveBy) : '') : T.never], [T.fScanStatus, pill('CYCLE_STATE', it.scanCycleState)],
     [T.fBatt, it.battHealth == null || it.battHealth === '' ? '' : fmt(T.pct, { n: it.battHealth })], [T.fDisk, it.diskLife == null || it.diskLife === '' ? '' : fmt(T.pct, { n: it.diskLife })], ['', pill('FIT', it.fitLevel)],
-    ['', chipList('UNFIT', it.unfitCodes, 'bad')], ['', chipList('UNFIT', it.lockCodes, 'bad')]]));
+    ['', chipList('UNFIT', it.unfitCodes, 'bad')], ['', chipList('UNFIT', it.lockCodes, 'warn')]]));
   box.appendChild(h('div', { class: 'cols2' }, left, right));
   if (cost && (it.purchaseRate != null || it.dealerName || it.poNo)) box.appendChild(h('div', { class: 'card costblock' }, h('h3', { text: T.costBlock }), kv([[T.fDealer, it.dealerName], [T.fPo, it.poNo], [T.fShipment, it.shipmentId], [T.fBillNo, it.billNo],
     [T.fBillDate, it.billDate ? fmtDate(it.billDate) : ''], [T.fRate, it.purchaseRate != null && it.purchaseRate !== '' ? money(it.purchaseRate) : T.notSet], [T.fPartsCost, it.partsCost ? money(it.partsCost) : ''], [T.fOutCost, it.outsideCost ? money(it.outsideCost) : '']])));
