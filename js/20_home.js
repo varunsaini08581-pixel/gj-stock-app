@@ -22,6 +22,11 @@ const HOME_TILES = [
   ['bulk', 'tBulk', () => has('stock.bulk')], ['staff', 'tStaff', () => has('admin.users')], ['devices', 'tDevices', () => has('admin.devices')], ['settings', 'tSettings', () => has('admin.config')],
   ['log', 'tLog', () => has('admin.log')], ['pin', 'tPin', () => true], ['fp', 'tFp', () => typeof PK === 'object' && PK.roleOk(S.me) && PK.supported()]
 ];
+/* R89 (owner 30 Nov): fewer tiles on Home - the main ones by role; every other tile the person may use is under "More" */
+const HOME_MAIN_MGR = ['scan', 'stock', 'sell', 'sales', 'approvals', 'alerts', 'jobs', 'dash'], HOME_MAIN_STAFF = ['scan', 'stock', 'sell', 'sales', 'jobs', 'cycle'];
+const HOME_IN_VIEW = { exchanges: 1, reservations: 1, outside: 1, reports: 1 }; /* reached from Sell, Sales, Stock and Reports */
+const homeMain = () => (isMgr() ? HOME_MAIN_MGR : HOME_MAIN_STAFF);
+const homeMore = () => HOME_TILES.filter(t => homeMain().indexOf(t[0]) < 0 && !HOME_IN_VIEW[t[0]] && t[2]());
 const TODO_VIEW = { PARTS_COUNT_DUE: 'count', EXEMPT_SIGHT: 'stock', DAY_CLOSE: 'dayclose', ROTA_NOT_SET: 'rota', CYCLE_RESPONSIBLE_ABSENT: 'rota', TODO: '', SCAN_DUE: 'cycle', SPOT_CHECK: 'cycle', HANDOVER_ACCEPT: 'stock', COUNT_TURN: 'count', CYCLE_RESPONSIBLE: 'cycle', SLIPS_NOT_SENT: 'jobs', UNCONFIRMED_SALES: 'sales', APPROVALS: 'approvals', ALERTS: 'alerts', SALE_REQUESTS: 'reservations' };
 const TILE_BADGE = { approvals: 'approvals', alerts: 'alerts', sales: 'unconfirmed', jobs: 'slips', stock: 'handovers', reservations: 'saleRequests' };
 function fmtDue(s) { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(s || '')); if (!m) return s || T.notSet; const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + m[3] + ' ' + MONTHS[Number(m[2]) - 1] + ', ' + m[4] + ':' + m[5]; }
@@ -38,11 +43,15 @@ VIEWS.home = {
     const banners = h('div'), todoBox = h('div'), tiles = h('div', { class: 'tiles' }), acts = h('div');
     append(root, [banners, todoBox, h('h2', { text: T.appName }), tiles, acts]);
     const badges = {};
-    const drawTiles = () => { clear(tiles); HOME_TILES.forEach(t => { if (!t[2]()) return; const n = badges[TILE_BADGE[t[0]]];
-      tiles.appendChild(h('button', { type: 'button', class: 'tile', dataset: { view: t[0] } }, h('span', { text: T[t[1]] }), n ? h('span', { class: 'badge', text: String(n) }) : null)); }); };
+    const tile = (key, label, n) => h('button', { type: 'button', class: 'tile', dataset: { view: key } }, h('span', { text: label }), n ? h('span', { class: 'badge', text: String(n) }) : null);
+    const drawTiles = () => { clear(tiles); const main = homeMain();
+      HOME_TILES.filter(t => main.indexOf(t[0]) >= 0 && t[2]()).sort((a, b) => main.indexOf(a[0]) - main.indexOf(b[0])).forEach(t => tiles.appendChild(tile(t[0], t[0] === 'dash' ? T.tReports : T[t[1]], (Number(badges[TILE_BADGE[t[0]]]) || 0) + (t[0] === 'sales' ? Number(badges[TILE_BADGE.reservations]) || 0 : 0))));
+      const more = homeMore(), mb = more.reduce((s, t) => s + (Number(badges[TILE_BADGE[t[0]]]) || 0), 0);
+      if (more.length) tiles.appendChild(tile('more', T.tMore, mb)); };
     tiles.addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) go(b.dataset.view); });
     drawTiles();
     load(todoBox, 'home.summary', {}, (r, box) => {
+      clear(banners); clear(acts); /* R89: the callback can run twice (remembered answer, then the new one) */
       (r.banners || []).forEach(b => banners.appendChild(h('div', { class: 'note ' + (b.level === 'BAD' ? 'bad' : 'warn'), role: 'status', text: b.msg || lbl('BANNER', b.code) })));
       Object.assign(badges, r.counts || {}); drawTiles();
       const card = h('div', { class: 'card' }, h('h2', { text: T.todo }));
@@ -68,7 +77,16 @@ VIEWS.home = {
     });
   }
 };
-Object.assign(T, { cAt: 'Date / time', cAction: 'Action', cRef: 'Reference', cBy: 'By' });
+VIEWS.more = {
+  title: 'More',
+  render(root) {
+    viewHead(root, T.tMore);
+    const tiles = h('div', { class: 'tiles' }); root.appendChild(tiles);
+    homeMore().forEach(t => tiles.appendChild(h('button', { type: 'button', class: 'tile', dataset: { view: t[0] } }, h('span', { text: T[t[1]] }))));
+    tiles.addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) go(b.dataset.view); });
+  }
+};
+Object.assign(T, { tMore: 'More', cAt: 'Date / time', cAction: 'Action', cRef: 'Reference', cBy: 'By' });
 
 VIEWS.scan = {
   title: T.scanTitle,

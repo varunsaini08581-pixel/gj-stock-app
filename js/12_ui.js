@@ -367,15 +367,24 @@ function actionDialog(c) {
 
 /* ================= loading ================= */
 /* load(root, action, data, cb): spinner -> cb(reply, box), or an error card with "Try again". Returns the reload function. */
+/* R89 (owner 30 Nov: less waiting): a screen opened again shows its last answer at once, greyed and not clickable, while the new answer
+   loads - the answers are kept in memory only (never on the device), for this signed-in person, and are dropped on sign-out */
+const LOAD_MEM = new Map(); let LOAD_MEM_USER = '';
+function loadMemGet(key) { const u = (S.me && S.me.userId) || ''; if (u !== LOAD_MEM_USER) { LOAD_MEM.clear(); LOAD_MEM_USER = u; } return u ? LOAD_MEM.get(key) : null; }
+function loadMemPut(key, r) { if (!LOAD_MEM_USER) return; LOAD_MEM.delete(key); LOAD_MEM.set(key, r); while (LOAD_MEM.size > 40) LOAD_MEM.delete(LOAD_MEM.keys().next().value); }
 function load(root, action, data, cb) {
   const box = h('div', { class: 'loadbox' }); root.appendChild(box);
   let seq = 0;
   const run = async () => {
-    const my = ++seq; clear(box); box.appendChild(spinner());
-    const r = await api(action, typeof data === 'function' ? data() : data);
+    const my = ++seq, d = typeof data === 'function' ? data() : data, key = action + '|' + JSON.stringify(d || {}), old = loadMemGet(key);
+    clear(box); box.classList.remove('stale');
+    if (old) { try { await cb(old, box); box.classList.add('stale'); box.prepend(h('div', { class: 'stale-note', text: T.updating })); } catch (e0) { clear(box); box.classList.remove('stale'); box.appendChild(spinner()); } }
+    else box.appendChild(spinner());
+    const r = await api(action, d);
     if (!box.isConnected || my !== seq) return;
-    clear(box);
+    clear(box); box.classList.remove('stale');
     if (!r.ok) { box.appendChild(errorCard(r.msg, run)); return; }
+    loadMemPut(key, r);
     try { await cb(r, box); } catch (e) { console.error(e); clear(box); box.appendChild(errorCard(T.errUnexpected, run)); }
   };
   run();

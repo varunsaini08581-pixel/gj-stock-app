@@ -7,7 +7,7 @@ Object.assign(T, { saCheckTitle: 'Check and confirm sale {id}', saCheckIntro: 'T
 Object.assign(C.RESERVE_KIND, { RESERVATION: 'Reservation', SALE_REQUEST: 'Sale request' });
 const isMe = v => !!S.me && (v === S.me.userId || v === S.me.name);   /* server views carry user NAMES (sentBy, enteredBy, by ...) */
 Object.assign(T, {
-  seTitle: 'Sell', seScan: 'Scan or type the GJ sticker of each laptop on this bill', seAdd: 'Add laptop', seNone: 'No laptop added yet.', seDup: '{id} is already on this bill.', seMax: 'One bill can have at most 20 laptops.',
+  seTitle: 'Sell', seScan: 'Scan or type the GJ sticker of each laptop on this bill', seAdd: 'Add laptop', seNone: 'No laptop added yet.', seBoosted: '{id}: the battery was boosted at the seller\'s end. Tell the customer, or replace the battery before delivery.', seDup: '{id} is already on this bill.', seMax: 'One bill can have at most 20 laptops.',
   sePrice: 'Price of THIS laptop (full price before exchange)', seCost: 'Cost', seBill: 'Bill no.', seBillPending: 'Bill pending (enter within one working day)', seDate: 'Sale date', seWarranty: 'Customer warranty', seWarrantyDays: '{n} days', seWarrantyNone: 'No warranty',
   sePay: 'Payment mode', seSplit: 'Split — {mode}', seSplitBad: 'The split amounts must add up to the total ({total}).', seKit: 'Kit given with the laptop', seExtras: 'Extra accessories sold', seExtraAdd: '+ Add accessory', seExQty: 'Qty', seExPrice: 'Price (each)',
   seExchange: 'Exchange laptop taken on this bill', seExCustomer: 'Name of the person giving the exchange laptop', seExNote: 'The exchange laptop must then be entered with the pendrive. A value agreed now is confirmed on approval; otherwise the manager or owner enters the value on approval.', seExValue: 'Value agreed for the old laptop (Rs)', seExValueHint: 'This value is taken off the amount to collect now and is confirmed on approval. Leave it empty if the value is not agreed yet.', seCollectNow: 'Amount to collect now: {amount}', saCorrectRefund: 'Difference returned by', saCorrectMoney: 'Money for the price difference', saMoneyNone: 'Nothing changed hands now - the bill was typed wrong', saMoneyMode: 'Paid / given back now by {mode}',
@@ -50,7 +50,7 @@ function slipDialog(title, text, mobile, extra) {
 VIEWS.sell = {
   title: T.seTitle, perm: () => has('sale.create'),
   render(root, arg) {
-    viewHead(root, T.seTitle);
+    viewHead(root, T.seTitle, [has('exchange.entry') || has('exchange.value') ? btn(T.tExchange, () => go('exchanges'), 'sec') : null]); /* R89: exchanges live under Sell */
     if (needLists(root)) return;   /* R31C-07: never a sale without its kit / salesperson because the lists failed to load */
     /* R46A-02: "Sell" on a reservation / sale request carries its customer and mobile, and for a sale request also the agreed price and the
        staff member who asked (the salesperson of the sale). Taken once, only for the laptop it was set for. */
@@ -73,6 +73,7 @@ VIEWS.sell = {
       price.addEventListener('input', () => { price.value = grp(digits(price.value).slice(0, 8)); S.dirty = true; drawTotal(); });
       if (Number(prePrice) > 0) price.value = grp(String(prePrice)); /* R46A-02: the agreed price of the sale request */
       items.push({ it: r.item, price }); S.dirty = true; drawRows();
+      if ((r.item.unfitCodes || []).indexOf('BATT_BOOSTED') >= 0) notify(fmt(T.seBoosted, { id }), 'warn'); /* R89: told, not stopped */
       soon(() => price.focus());
     }
     function drawTotal() { totalEl.textContent = fmt(T.seTotal, { total: money(total()) }); }
@@ -169,7 +170,7 @@ VIEWS.sell = {
 VIEWS.sales = {
   title: T.saTitle, perm: () => has('sale.view') || has('sale.confirm') || has('sale.create') || has('sale.request'),
   render(root) {
-    viewHead(root, T.saTitle, [has('sale.create') ? btn(T.seNew, () => go('sell')) : null]);
+    viewHead(root, T.saTitle, [has('sale.create') ? btn(T.seNew, () => go('sell')) : null, has('reserve') || has('sale.request') ? btn(T.tReserve, () => go('reservations'), 'sec') : null]); /* R89: reservations live under Sales */
     const staff = !isMgr(); if (staff) root.appendChild(note(T.saOwnToday));
     const lv = listView(root, { action: 'sale.list', name: 'Sales_register', title: T.saTitle, empty: T.saEmpty, onRow: r => saleDialog(r), search: !staff,
       filters: staff ? [] : [{ k: 'from', l: T.saFrom, t: 'date', dflt: thisMonth() + '-01' }, { k: 'to', l: T.saTo, t: 'date', dflt: todayISO() }, { k: 'unconfirmed', l: T.saUnconfirmed, t: 'check' }],

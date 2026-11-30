@@ -184,7 +184,7 @@ function setSession(r) {
   try { sessionStorage.setItem('gj.s', S.token); sessionStorage.setItem('gj.m', S.mobile); sessionStorage.setItem('gj.i', String(S.idleMin)); } catch (e) { /* session only in memory */ }
 }
 /* Leaves nothing of the previous user in memory: storage cleared, page reloaded (F404). */
-function signOutLocal() { try { sessionStorage.clear(); } catch (e) { /* ignore */ } S.dirty = false; MODALS.forEach(m => { m.dirty = null; }); history.replaceState(null, '', location.pathname + location.search); location.reload(); }
+function signOutLocal() { try { sessionStorage.clear(); } catch (e) { /* ignore */ } if (typeof LOAD_MEM === 'object') LOAD_MEM.clear(); /* R89 */ S.dirty = false; MODALS.forEach(m => { m.dirty = null; }); history.replaceState(null, '', location.pathname + location.search); location.reload(); }
 async function logout(b) { if (b) b.disabled = true; const tok = S.token; S.token = ''; if (tok) await Promise.race([Net.send('auth.logout', {}, { session: tok }), sleep(4000)]); signOutLocal(); }
 
 /* R37B-02: "is a count open in another window of this device?" - asked over a BroadcastChannel before a new version is activated.
