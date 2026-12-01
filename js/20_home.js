@@ -23,7 +23,7 @@ const HOME_TILES = [
   ['log', 'tLog', () => has('admin.log')], ['pin', 'tPin', () => true], ['fp', 'tFp', () => typeof PK === 'object' && PK.roleOk(S.me) && PK.supported()]
 ];
 /* R89 (owner 30 Nov): fewer tiles on Home - the main ones by role; every other tile the person may use is under "More" */
-const HOME_MAIN_MGR = ['scan', 'stock', 'sell', 'sales', 'approvals', 'alerts', 'jobs', 'dash'], HOME_MAIN_STAFF = ['scan', 'stock', 'sell', 'sales', 'jobs', 'cycle'];
+const HOME_MAIN_MGR = ['scan', 'stock', 'sell', 'sales', 'approvals', 'alerts', 'jobs', 'dash'], HOME_MAIN_STAFF = ['scan', 'stock', 'sell', 'sales', 'jobs', 'outside', 'cycle']; /* owner 1 Dec: technicians send laptops outside daily */
 const HOME_IN_VIEW = { exchanges: 1, reservations: 1, outside: 1, reports: 1 }; /* reached from Sell, Sales, Stock and Reports */
 const homeMain = () => (isMgr() ? HOME_MAIN_MGR : HOME_MAIN_STAFF);
 const homeMore = () => HOME_TILES.filter(t => homeMain().indexOf(t[0]) < 0 && !HOME_IN_VIEW[t[0]] && t[2]());

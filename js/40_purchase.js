@@ -24,6 +24,7 @@ Object.assign(T, {
   pcList: 'Parcels', pcClose: 'Close', pcCloseTitle: 'Close parcel {id}', pcEmpty: 'No parcels logged.', pcBy: 'Logged by', tParcel: 'Parcel log',
   ouTitle: 'Outside', ouOpen: 'Open', ouAll: 'All', ouItem: 'Item', ouReason: 'Reason', ouPartner: 'Sent to', ouWork: 'Work', ouTracking: 'Courier / tracking', ouSentBy: 'Sent by', ouSentAt: 'Sent on', ouDue: 'Due back', ouLate: 'Late', ouOnTime: 'On time',
   ouReturned: 'Returned', ouOutcome: 'Outcome', ouEmpty: 'Nothing is outside at the moment.', ouSend: 'Send outside (no scan)', ouReturn: 'Record return (no scan)', ouClose: 'Close dealer return', ouNewDue: 'New due date', ouNewDueTitle: 'New due date — {id}', ouNewDueIntro: 'For a standby laptop that stays with the customer while a long repair is still on time. The owner is told about the new date.', ouNewDueDate: 'New due date', ouNewDueReason: 'Why the standby laptop stays longer', ouNewDueDone: 'Due date changed.', ouSettle: 'Dealer returns to settle',
+  ouDeadNote: 'What is wrong (it does not power on)', ouDeadHint: 'Only for a laptop that does not switch on, so the pendrive cannot run. Use Outside repair or Dealer return. The owner is told; the laptop is scanned when it comes back.', bOutsideDead: 'Send outside (does not power on)',
   ouNoScanWhy: 'Why it cannot be scanned (owner / manager)', ouNoScanWhyHint: 'Only for a laptop that is normally scanned but cannot be now, e.g. already given to the customer. The owner is told, and it must be scanned when it comes back before it can be sold.', ouSendTitle: 'Send outside without scan', ouSendIntro: 'Only for a laptop that cannot be scanned, or a customer job that does not start. Everything else is sent out with the pendrive.', ouItemCode: 'Stock ID or job number (GJ / RJ)',
   ouPartnerOther: 'Partner name (when not in the list)', ouStaff: 'Staff member', ouJob: 'Job number (RJ)', ouWorkReq: 'Work to be done', ouTrackHint: 'Required for dealer returns.', ouReceipt: 'Receipt photo (optional)',
   ouReturnTitle: 'Return from outside — {id}', ouWorkDone: 'Work done', ouPaid: 'Vendor\'s total charge for this work (an advance already entered in the cash book is not counted twice)', ouReturnDone: 'Returned. Please check it in Repair.', ouPaidHow: 'Paid how', ouPaidCash: 'Cash from the shop drawer', ouPaidNot: 'Not paid yet', ouCloseTitle: 'Close dealer return — {id}', ouCost: 'Cost of outside work', ouCredit: 'Credit note no.',
@@ -339,9 +340,11 @@ function outsideSendDialog(itemId, o) {
       { k: 'userId', l: T.ouStaff, t: 'sel', req: true, o: () => userOpts(), show: v => v.reason === 'WITH_STAFF' }, { k: 'jobId', l: T.ouJob, t: 'code', sticker: 'RJ', cam: false, req: true, show: v => v.reason === 'STANDBY_CUSTOMER' },
       { k: 'work', l: T.ouWorkReq, t: 'area', req: true, max: 200 }, { k: 'tracking', l: T.ouTracking, max: 60, hint: T.ouTrackHint, wide: true },
       /* owner 27 Nov: owner / manager - a laptop that cannot be scanned now (already with the customer etc.) */
-      ...(isMgr() ? [{ k: 'noScanWhy', l: T.ouNoScanWhy, t: 'area', max: 200, wide: true, hint: T.ouNoScanWhyHint }] : [])],
+      ...(isMgr() ? [{ k: 'noScanWhy', l: T.ouNoScanWhy, t: 'area', max: 200, wide: true, hint: T.ouNoScanWhyHint }] : []),
+      /* owner 1 Dec: a technician sends a laptop that does not power on - what is wrong with it */
+      ...(o.dead && !isMgr() ? [{ k: 'deadNote', l: T.ouDeadNote, t: 'area', req: true, max: 160, wide: true, hint: T.ouDeadHint }] : [])],
     validate: v => (DEALER_OUT.indexOf(v.reason) >= 0 && !v.tracking ? fmt(T.required, { field: T.ouTracking }) : (!noPartner(v) && !v.partnerId && !v.partnerName ? fmt(T.required, { field: T.ouPartner }) : '')),
-    build: v => { const d = Object.assign({}, v); if (fileId) d.receiptFileId = fileId; return d; },
+    build: v => { const d = Object.assign({}, v); if (fileId) d.receiptFileId = fileId; if (o.dead && !isMgr()) d.dead = 'Y'; return d; },
     extra: (body, F) => body.appendChild(h('div', { class: 'fld' }, h('span', { class: 'lbl', text: T.ouReceipt }), photoButton(T.photoAdd, 'COURIER_RECEIPT', () => normCode(F.val('itemId') || '') || 'NONE', id => { fileId = id; }))) });
   return m;
 }

@@ -107,6 +107,8 @@ function drawLaptop(box, r, m) {
       if (sender || isMgr()) add(T.bCancelHand, e => runAction(e.currentTarget, 'handover.cancel', { id: it.id }, { ok: T.hcDone }));
     } else if (inShop && mine && unscannable(it)) { const to = it.location === 'SALES' ? 'REPAIR' : 'SALES'; add(fmt(T.bHandTo, { to: lbl('SECTION', to) }), () => sendDialog(it, to)); }
   }
+  /* owner 1 Dec: a laptop that does not power on can be sent outside from the app (the pendrive cannot run on it) */
+  if (has('outside') && active && !unscannable(it) && !it.outside && !it.transit && inShop && mine) add(T.bOutsideDead, () => outsideSendDialog(it.id, { dealerId: it.dealerId, dead: true }));
   if (has('outside') && active && unscannable(it)) {
     if (!it.outside && !it.transit && inShop && mine) add(T.bOutside, () => outsideSendDialog(it.id, { dealerId: it.dealerId }));
     const om = it.outside ? (it.outside.moveId || ((r.moves || []).find(x => x.kind === 'OUTSIDE' && x.moveId && !x.closedAt && !x.outcome) || {}).moveId) : '';
