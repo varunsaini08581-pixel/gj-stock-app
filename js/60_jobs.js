@@ -30,10 +30,10 @@ VIEWS.jobs = {
   title: T.jbTitle, perm: () => has('job.view') || has('job.status'),
   render(root, arg) {
     const full = has('job.view');
-    viewHead(root, T.jbTitle, [has('job.create') ? btn(T.jbNew, () => jobNoScanDialog(''), 'sec', { id: 'jobNew' }) : null, has('job.quick') ? btn(T.jbQuick, quickDialog, 'sec', { id: 'jobQuick' }) : null]);
+    viewHead(root, T.jbTitle, [has('job.create') ? btn(T.jbNew, () => jobNoScanDialog(''), 'sec', { id: 'jobNew' }) : null, has('job.quick') ? btn(T.jbQuick, quickDialog, 'sec', { id: 'jobQuick' }) : null, has('job.view') && (isMgr() || role() === 'REPAIR') ? btn(T.tmTitle, () => techMonthDialog(), 'sec', { id: 'jobTechMonth' }) : null]);
     const cols = full ? [{ k: 'id', l: T.jbId, main: true }, { k: 'customer', l: T.fCustomer, main: true }, { k: 'mobile', l: T.fMobile }, { k: 'model', l: T.fModel, v: modelText }, { k: 'problemCode', l: T.jbProblem, v: j => lbl('PROBLEM', j.problemCode) },
       { k: 'status', l: T.fStatus, v: j => lbl('JOB_STATUS', j.status), el: j => [pill('JOB_STATUS', j.status), awaiting(j) ? h('span', { class: 'pill warn', text: T.jbAwaiting }) : null] }, { k: 'techId', l: T.jbTech, v: j => j.techName || j.technician || userName(j.techId) },
-      { k: 'createdAt', l: T.jbCreated, fmt: fmtDT }, { k: 'promisedDate', l: T.jbPromised, fmt: v => (v ? fmtDate(v) : '') }, { k: 'estimate', l: T.jbEstimate, num: true, fmt: v => (v == null || v === '' ? '' : money(v)), csv: j => j.estimate }]
+      { k: 'createdAt', l: T.jbCreated, fmt: fmtDT }, { k: 'promisedDate', l: T.jbPromised, fmt: v => (v ? fmtDate(v) : '') }, { k: 'estimate', l: T.jbEstimate, num: true, fmt: v => (v == null || v === '' ? '' : money(v)), csv: j => j.estimate }, { k: 'payStatus', l: T.jbPayCol, v: j => lbl('PAY_ST', j.payStatus), el: j => payPill(j) }]
       : [{ k: 'id', l: T.jbId, main: true }, { k: 'customer', l: T.fCustomer, main: true }, { k: 'model', l: T.fModel, v: modelText }, { k: 'status', l: T.fStatus, v: j => lbl('JOB_STATUS', j.status), el: j => pill('JOB_STATUS', j.status) },
         { k: 'readyAt', l: T.jbReady, fmt: v => (v ? fmtDT(v) : '') }, { k: 'amountDue', l: T.jbDue, num: true, v: j => (j.amountDue != null && j.amountDue !== '' ? j.amountDue : (j.finalAmount == null ? '' : j.finalAmount)), fmt: v => (v == null || v === '' ? '' : money(v)) }];
     const lv = listView(root, { action: 'job.list', name: 'Repair_jobs', title: T.jbTitle, cols, searchPh: T.jbSearch, empty: T.jbEmpty, onRow: j => openJob(j.id),
@@ -69,6 +69,9 @@ function drawJob(box, j, m) {
         [T.jbFinal, j.finalAmount != null && j.finalAmount !== '' ? money(j.finalAmount) : ''], [T.jbReady, j.readyAt ? fmtDT(j.readyAt) : ''], [T.jbIntake, lbl('INTAKE', j.intakeMode)], [T.jbDelScan, j.deliveryScan ? pill('DELIVERY_SCAN', j.deliveryScan) : ''],
         j.devicePassword ? [T.jbPassword, j.devicePassword] : null, [T.seBill, j.billNo], j.deliveredAt ? [lbl('JOB_STATUS', 'DELIVERED'), fmtDT(j.deliveredAt)] : null]))));
   }
+  if (j.payStatus) box.appendChild(payCard(j, open));
+  if (full) box.appendChild(intakeCard(j, canEdit && open));
+  if (has('job.status')) box.appendChild(callsCard(j, open || awaiting(j)));
   const A = h('div', { class: 'btns', id: 'jobActions' });
   if (canEdit && open) A.appendChild(btn(T.jbEdit, () => jobEditDialog(j), 'sec'));
   if (full && has('job.assign') && isMgr() && open) A.appendChild(btn(T.jbSetTech, () => actionDialog({ title: T.jbSetTech, action: 'job.setTech', fields: [{ k: 'techId', l: T.jbTech, t: 'sel', req: true, o: techOpts, dflt: j.techId }], build: v => ({ id: j.id, techId: v.techId }) }), 'sec'));
@@ -94,7 +97,7 @@ function drawJob(box, j, m) {
         Array.from(sm.el.querySelectorAll('.foot-btns button')).filter(b => b.textContent === T.print).forEach(b => b.addEventListener('click', () => mark('PRINT')));
       }
     };
-    box.appendChild(h('div', { class: 'card' }, h('h3', { text: T.jbSlips }), h('p', { class: 'hint', text: yes(j.slipSent) ? T.jbSlipSent : '' }), h('div', { class: 'btns' }, btn(T.jbSlipIntake, e => slip(e.currentTarget, 'INTAKE'), 'sec', { id: 'slipIntake' }), j.status === 'READY' ? btn(T.jbSlipReady, e => slip(e.currentTarget, 'READY'), 'sec', { id: 'slipReady' }) : null)));
+    box.appendChild(h('div', { class: 'card' }, h('h3', { text: T.jbSlips }), h('p', { class: 'hint', text: yes(j.slipSent) ? T.jbSlipSent : '' }), h('div', { class: 'btns' }, btn(T.jbSlipPdf, e => slipPdf(e.currentTarget, j, 'INTAKE'), '', { id: 'slipPdf' }), btn(T.jbSlipIntake, e => slip(e.currentTarget, 'INTAKE'), 'sec', { id: 'slipIntake' }), j.status === 'READY' ? btn(T.jbSlipReady, e => slip(e.currentTarget, 'READY'), 'sec', { id: 'slipReady' }) : null)));
   } else if (full && open && !yes(j.slipSent)) box.appendChild(note(T.jbSlipNotSent, 'warn'));
   if (full) {
     box.appendChild(h('div', { class: 'sect' }, h('h3', { text: T.jbEstimates }), canEdit && open ? btn(T.jbEstAdd, () => actionDialog({ title: T.jbEstAdd, action: 'job.estimate', fields: [{ k: 'amount', l: T.jbEstAmount, t: 'money', req: true, min: 0 }, { k: 'customerApproved', l: T.jbEstApproved, t: 'check' }, { k: 'how', l: T.jbEstHow, max: 120, wide: true }], build: v => Object.assign({ id: j.id }, v) }), 'sec sm', { id: 'estAdd' }) : null));
@@ -116,7 +119,7 @@ function drawJob(box, j, m) {
     }
     box.appendChild(h('div', { class: 'sect' }, h('h3', { text: T.jbParts }), has('parts') && open ? h('div', { class: 'vactions' }, btn(T.jbFit, () => fitPartDialog(j.id), 'sec sm'), btn(T.jbPull, () => pullPartDialog(j.id), 'sec sm')) : null));
     box.appendChild(simpleTable([{ k: 'partId', l: T.cRef, main: true }, { k: 'type', l: T.cType, fmt: v => lbl('PART_TYPE', v) }, { k: 'spec', l: T.cSpec }, { k: 'serial', l: T.fSerial }], j.parts || [], { onRow: p => openPart(p.partId) }));
-    box.appendChild(h('div', { class: 'sect' }, h('h3', { text: T.jbLines }), canEdit && open ? btn(T.jbLineAdd, () => actionDialog({ title: T.jbLineAdd, action: 'job.addLine', fields: [{ k: 'kind', l: T.jbLineKind, t: 'sel', req: true, o: opts('JOB_LINE', ['OTHER_CHARGE', 'CUSTOMER_PART', 'OUTSIDE_WORK']) }, { k: 'text', l: T.jbLineText, req: true, max: 120 }, { k: 'serial', l: T.fSerial, max: 40 }, { k: 'amount', l: T.jbLineAmount, t: 'money' }, isMgr() ? { k: 'cost', l: T.jbLineCost, t: 'money' } : null].filter(Boolean), build: v => Object.assign({ id: j.id }, v) }), 'sec sm') : null));
+    box.appendChild(h('div', { class: 'sect' }, h('h3', { text: T.jbLines }), canEdit && open ? btn(T.jbLineAdd, () => actionDialog({ title: T.jbLineAdd, action: 'job.addLine', fields: [{ k: 'kind', l: T.jbLineKind, t: 'sel', req: true, o: opts('JOB_LINE', ['OTHER_CHARGE', 'ACCESSORY', 'UPGRADE', 'CUSTOMER_PART', 'OUTSIDE_WORK']) }, { k: 'text', l: T.jbLineText, req: true, max: 120 }, { k: 'serial', l: T.fSerial, max: 40 }, { k: 'amount', l: T.jbLineAmount, t: 'money' }, isMgr() ? { k: 'cost', l: T.jbLineCost, t: 'money' } : null].filter(Boolean), build: v => Object.assign({ id: j.id }, v) }), 'sec sm') : null));
     box.appendChild(simpleTable([{ k: 'kind', l: T.jbLineKind, v: l => lbl('JOB_LINE', l.kind) }, { k: 'text', l: T.jbLineText, main: true }, { k: 'serial', l: T.fSerial }, { k: 'amount', l: T.jbLineAmount, num: true, fmt: v => (v == null || v === '' ? '' : money(v)) },
       has('cost.view') ? { k: 'cost', l: T.jbLineCost, num: true, fmt: v => (v == null || v === '' ? '' : money(v)) } : null, { k: 'act', l: '', act: true, el: () => (canEdit && open ? btn(T.remove, null, 'sec sm', { 'data-act': 'rm' }) : null) }].filter(Boolean), j.lines || [], { empty: T.jbLinesNone, onAct: async (a, l, b) => { if (!(await confirmBox(fmt(T.jbLineRemoveAsk, { text: l.text || lbl('JOB_LINE', l.kind) }), { yes: T.remove, danger: true }))) return; return runAction(b, 'job.removeLine', { id: j.id, lineId: l.lineId }); } }));
     const ob = h('div', { class: 'card' }, h('h3', { text: T.jbOutside }));
@@ -176,13 +179,132 @@ function jobNoScanDialog(sticker) {
       { k: 'whatsapp', l: T.jbWhatsapp, t: 'check', dflt: 'Y' }, { k: 'type', l: T.jnType, t: 'sel', req: true, o: opts('JOB_TYPE', ['IN_SHOP', 'ONSITE']), dflt: 'IN_SHOP' }, { k: 'brand', l: T.fBrand, t: 'sel', req: true, o: () => L().brands || [] }, { k: 'model', l: T.fModelOnly, max: 60 },
       { k: 'serial', l: T.jnSerial, t: 'code', cam: false, max: 40, noSticker: true }, { k: 'ramSerials', l: T.jnRam, max: 200 }, { k: 'diskSerials', l: T.jnDisk, max: 200 },
       { k: 'problemCode', l: T.jbProblem, t: 'sel', req: true, o: () => ((L().problems || []).length ? L().problems.map(c => ({ v: c, t: lbl('PROBLEM', c) })) : opts('PROBLEM')) }, { k: 'problem', l: T.jbProblemText, t: 'area', req: true, max: 200 },
-      { k: 'receivedWith', l: T.jbReceivedWith, t: 'multi', o: opts('RECEIVED_WITH') }, { k: 'receivedOther', l: T.jbReceivedOther, max: 120, show: v => (v.receivedWith || []).indexOf('OTHER') >= 0 }, { k: 'condition', l: T.jbCondition, req: true, max: 200, wide: true },
+      { k: 'receivedWith', l: T.jbReceivedWith, t: 'multi', o: opts('RECEIVED_WITH') }, { k: 'receivedOther', l: T.jbReceivedOther, max: 120, req: true, show: v => (v.receivedWith || []).indexOf('OTHER') >= 0 }].concat(intakeFields(true), [{ k: 'condition', l: T.jbCondOther, max: 200, wide: true },
       { k: 'estimate', l: T.jbEstimate, t: 'money' }, { k: 'advance', l: T.jbAdvance, t: 'money' }, { k: 'advanceMode', l: T.jbAdvMode, t: 'sel', req: true, o: payOpts1, show: v => Number(v.advance) > 0 }, { k: 'promisedDate', l: T.jbPromised, t: 'date' },
-      { k: 'devicePassword', l: T.jbPassword, max: 60 }, { k: 'techId', l: T.jnTech, t: 'sel', req: true, placeholder: true, ph: T.jnTechPh, o: techOpts }, { k: 'comebackOf', l: T.jnComeback, t: 'code', sticker: 'RJ', cam: false }],
-    build: v => { const d = Object.assign({}, v); const sp = s => String(s || '').split(/[\s,;]+/).map(x => x.trim().toUpperCase()).filter(Boolean); if (v.ramSerials || v.diskSerials) d.typedSerials = { ram: sp(v.ramSerials), disk: sp(v.diskSerials) }; delete d.ramSerials; delete d.diskSerials; d.receivedWith = v.receivedWith || []; return d; },
+      { k: 'devicePassword', l: T.jbPassword, max: 60 }, { k: 'techId', l: T.jnTech, t: 'sel', req: true, placeholder: true, ph: T.jnTechPh, o: techOpts }, { k: 'comebackOf', l: T.jnComeback, t: 'code', sticker: 'RJ', cam: false }]),
+    build: v => { const d = Object.assign({}, v); const sp = s => String(s || '').split(/[\s,;]+/).map(x => x.trim().toUpperCase()).filter(Boolean); if (v.ramSerials || v.diskSerials) d.typedSerials = { ram: sp(v.ramSerials), disk: sp(v.diskSerials) }; delete d.ramSerials; delete d.diskSerials; d.receivedWith = v.receivedWith || []; intakeSplit(d); if (!(d.intake.body || []).length && !d.condition) { notify(T.jbCondNeed, 'bad'); return null; } return d; },
     ok: r => fmt(T.jnCreated, { id: r.jobId }) + (r.approvalId ? ' ' + T.sentForApproval : ''), after: r => openJob(r.jobId) });
 }
 function quickDialog() {
   return actionDialog({ title: T.jqTitle, intro: T.jqIntro, action: 'job.quick', fields: [{ k: 'customer', l: T.fCustomer, req: true, max: 60 }, { k: 'mobile', l: T.fMobile, t: 'mobile', req: true }, { k: 'work', l: T.jqWork, t: 'area', req: true, max: 200 }, { k: 'amount', l: T.jqAmount, t: 'money', req: true, min: 0 },
     { k: 'billNo', l: T.jbBill, req: true, max: 40 }, { k: 'payMode', l: T.sePay, t: 'sel', req: true, placeholder: true, o: payOpts1 }], ok: r => fmt(T.jqDone, { id: r.jobId }) });
+}
+
+/* ---------- round 92 (owner 2 Dec 2026): the full job card, payments, calls, complaints, PDF slip, technician's month ---------- */
+Object.assign(T, {
+  jbPayCol: 'Payment', jbCondOther: 'Condition / other damage (write it)', jbCondNeed: 'Tick the body condition or write the damage.', jbSlipPdf: 'Job slip PDF + WhatsApp',
+  jbPayTitle: 'Payment', jbPayAdd: 'Add payment', jbPayAmount: 'Amount received', jbPayMode: 'Paid by', jbPayNote: 'Note', jbPayDone: 'Payment recorded.', jbPayBalance: '{amount} still to pay',
+  jbPayRule: '100% advance of the estimate is mandatory. If you go ahead without it, the owner gets an alert.', jbPayments: 'Payments after intake', jbIntakeAdv: 'Advance at intake',
+  jbIntakeTitle: 'Job card details', jbIntakeEdit: 'Edit job card details', jbIntakeSaved: 'Details saved.',
+  jbCallsTitle: 'Customer calls', jbCallAsk: 'Customer asked for a callback', jbCallDone: 'Called the customer', jbCallNote: 'What was said', jbCallSaved: 'Recorded.',
+  jbCallOpen: 'Callback asked {at} - call before {due}', jbCallLate: 'Callback asked {at} - LATE (due {due})', jbCallOk: 'Callback asked {at} - called {done}',
+  jbComplaint: 'Record a complaint', jbCompSrc: 'Complaint came to', jbCompText: 'Complaint', jbCompSelf: 'Solved by me and reported to Aakash (not counted)', jbCompSaved: 'Complaint recorded.',
+  jbPdfReady: 'PDF downloaded. WhatsApp opens with the message - attach the PDF in the chat.',
+  tmTitle: "Technician's month", tmMonth: 'Month', tmTech: 'Technician', tmShow: 'Show',
+  tmJobs: 'Jobs this month (all / mine)', tmShare: 'My share of the jobs', tmSameDay: 'Same-day repairs', tmSameDayBonus: 'Same-day bonus (from the 16th)', tmLate3: 'Jobs over 3 days',
+  tmComebacks: 'Comebacks', tmRate: 'Commission rate', tmCommission: 'Commission on net profit', tmAcc: 'Accessories sold (10%)', tmUpg: 'Upgrades / add-ons sold (15%)',
+  tmChecks: 'Target allowance checks', tmCheckSD: '10 same-day repairs', tmCheckShare: '40% of the jobs', tmCheckLate: 'Not more than 4 jobs over 3 days', tmCheckManual: 'Reviews and Windows 5 PM rule: checked by Aakash',
+  tmHead: 'Repairing Head', tmCb: 'Callbacks asked / on time / late / still open', tmCbBonus: 'Callback bonus Rs 1,000', tmComp: 'Complaints counted', tmCompSelf: 'Solved and reported (not counted)', tmCompBonus: 'No-complaint bonus Rs 1,000',
+  yesTxt: 'Yes', noTxt: 'No', none: 'None'
+});
+const IKF = ['waNo', 'altMobile', 'city', 'custType', 'source', 'gjRef', 'warranty', 'power', 'display', 'body', 'wsticker', 'mark', 'since', 'prevRepair', 'wants', 'upgrade', 'upgradeText', 'backup', 'pwRefused', 'diagTold', 'urgent', 'estMax', 'callAbove', 'partPref', 'oldParts', 'cameVia', 'viaText', 'outsideLikely', 'rack', 'terms'];
+const YNO = () => [{ v: 'Y', t: T.yesTxt }, { v: 'N', t: T.noTxt }];
+/* the job card details: forCreate = the new-job form (required boxes, as on the pendrive) */
+function intakeFields(forCreate) {
+  const r = !!forCreate;
+  return [{ k: 'ikHead', t: 'static', l: T.jbIntakeTitle },
+    { k: 'waNo', l: 'WhatsApp number (if different)', t: 'mobile' }, { k: 'altMobile', l: 'Another number (family)', t: 'mobile' }, { k: 'city', l: 'City / area', max: 40 },
+    { k: 'custType', l: 'Customer type', t: 'sel', req: r, placeholder: true, o: opts('IK_CUST') }, { k: 'source', l: 'How did the customer find us?', t: 'sel', placeholder: true, o: opts('IK_SRC') },
+    { k: 'gjRef', l: 'GJ sticker / bill number (if bought from GJ)', max: 20 },
+    { k: 'warranty', l: 'Warranty', t: 'sel', req: r, placeholder: true, o: opts('IK_WAR') }, { k: 'power', l: 'Laptop power', t: 'sel', req: r, placeholder: true, o: opts('IK_POWER') },
+    { k: 'display', l: 'Display', t: 'sel', req: r, placeholder: true, o: opts('IK_DISP') }, { k: 'body', l: 'Body (tick what you see)', t: 'multi', o: opts('IK_BODY') },
+    { k: 'wsticker', l: 'GJ warranty sticker', t: 'sel', placeholder: true, o: opts('IK_WST') }, { k: 'mark', l: 'Identifying mark (colour, sticker, scratch)', max: 60 },
+    { k: 'since', l: 'Since when / what happened', max: 120, wide: true }, { k: 'prevRepair', l: 'Repaired somewhere else before? Where', max: 60 },
+    { k: 'wants', l: 'Customer wants', t: 'sel', req: r, placeholder: true, o: opts('IK_WANTS') }, { k: 'upgrade', l: 'Upgrade wanted', t: 'multi', o: opts('IK_UPG') }, { k: 'upgradeText', l: 'Upgrade details / software list', max: 60 },
+    { k: 'backup', l: 'Data backup needed?', t: 'sel', req: r, placeholder: true, o: YNO }, { k: 'pwRefused', l: 'The customer did not give the password', t: 'check' },
+    { k: 'diagTold', l: 'Diagnosis fee Rs 350 told (adjusted in the bill)', t: 'check', req: r }, { k: 'urgent', l: 'Urgent / same day', t: 'check' },
+    { k: 'estMax', l: 'Estimate up to (if a range)', t: 'money' }, { k: 'callAbove', l: 'Call the customer before the bill goes above', t: 'money' },
+    { k: 'partPref', l: 'Part wanted', t: 'sel', placeholder: true, o: opts('IK_PART') }, { k: 'oldParts', l: 'Old part back to the customer?', t: 'sel', placeholder: true, o: YNO },
+    { k: 'cameVia', l: 'How did the laptop come?', t: 'sel', req: r, dflt: 'SELF', o: opts('IK_VIA') }, { k: 'viaText', l: 'Courier tracking / that person\'s name and phone', max: 80, req: r, show: v => v.cameVia && v.cameVia !== 'SELF' },
+    { k: 'outsideLikely', l: 'May need outside (chip-level) repair', t: 'check' }, { k: 'rack', l: 'Rack / shelf number', max: 10 },
+    { k: 'terms', l: 'Customer agreed: data responsibility, 3-day check warranty, 30-day collection policy', t: 'check', req: r }];
+}
+/* moves the job card details of a form into d.intake */
+function intakeSplit(d) {
+  const ik = {};
+  IKF.forEach(k => { if (Object.prototype.hasOwnProperty.call(d, k)) { const x = d[k]; delete d[k]; if (x === '' || x === null || x === undefined || x === 'N' && ['pwRefused', 'diagTold', 'urgent', 'outsideLikely', 'terms'].indexOf(k) >= 0 || (Array.isArray(x) && !x.length)) return; ik[k] = x; } });
+  delete d.ikHead; d.intake = ik; return d;
+}
+function payPill(j) { if (!j.payStatus) return null; const cls = j.payStatus === 'PAID' ? 'ok' : (j.payStatus === 'PARTLY' ? 'warn' : (j.payStatus === 'NOT_PAID' ? 'bad' : 'plain')); return h('span', { class: 'pill ' + cls, text: lbl('PAY_ST', j.payStatus) }); }
+function payCard(j, open) {
+  const c = h('div', { class: 'card', id: 'payCard' }, h('h3', { text: T.jbPayTitle }), h('div', { class: 'chips' }, payPill(j), Number(j.balance) > 0 ? h('span', { class: 'pill warn', text: fmt(T.jbPayBalance, { amount: money(j.balance) }) }) : null));
+  if (Number(j.balance) > 0 && open) c.appendChild(note(T.jbPayRule, 'warn'));
+  if (j.intakeAdvance != null) c.appendChild(kv([[T.jbIntakeAdv, money(j.intakeAdvance)]]));
+  if ((j.payments || []).length) { c.appendChild(h('h4', { text: T.jbPayments })); c.appendChild(simpleTable([{ k: 'at', l: T.cAt, fmt: fmtDT }, { k: 'amount', l: T.jbPayAmount, num: true, fmt: money }, { k: 'mode', l: T.jbPayMode, v: p => lbl('PAY', p.mode) }, { k: 'by', l: T.cBy }], j.payments)); }
+  if (open && has('job.status')) c.appendChild(h('div', { class: 'btns' }, btn(T.jbPayAdd, () => actionDialog({ title: T.jbPayAdd, action: 'job.pay', fields: [{ k: 'amount', l: T.jbPayAmount, t: 'money', req: true, min: 1, dflt: Number(j.balance) > 0 ? Number(j.balance) : undefined }, { k: 'mode', l: T.jbPayMode, t: 'sel', req: true, placeholder: true, o: payOpts1 }, { k: 'note', l: T.jbPayNote, max: 120 }],
+    build: v => ({ id: j.id, amount: v.amount, mode: v.mode, note: v.note }), ok: () => T.jbPayDone }), '', { id: 'jobPayAdd' })));
+  return c;
+}
+function ikText(ik) {
+  const L2 = (g, c) => (c ? lbl(g, c) : ''), list = (g, a) => (a || []).map(c => lbl(g, c)).join(', '), yn = x => (x === 'Y' ? T.yesTxt : (x === 'N' ? T.noTxt : ''));
+  return [['WhatsApp number', ik.waNo], ['Another number', ik.altMobile], ['City / area', ik.city], ['Customer type', L2('IK_CUST', ik.custType)], ['Found us through', L2('IK_SRC', ik.source)], ['GJ sticker / bill', ik.gjRef],
+    ['Warranty', L2('IK_WAR', ik.warranty)], ['Power', L2('IK_POWER', ik.power)], ['Display', L2('IK_DISP', ik.display)], ['Body', list('IK_BODY', ik.body)], ['GJ warranty sticker', L2('IK_WST', ik.wsticker)], ['Identifying mark', ik.mark],
+    ['Since / what happened', ik.since], ['Repaired before at', ik.prevRepair], ['Customer wants', L2('IK_WANTS', ik.wants)], ['Upgrade', [list('IK_UPG', ik.upgrade), ik.upgradeText].filter(Boolean).join(' - ')],
+    ['Data backup needed', yn(ik.backup)], ['Password not given', ik.pwRefused === 'Y' ? T.yesTxt : ''], ['Diagnosis fee told', yn(ik.diagTold)], ['Urgent', ik.urgent === 'Y' ? T.yesTxt : ''],
+    ['Estimate up to', ik.estMax ? money(ik.estMax) : ''], ['Call before the bill goes above', ik.callAbove ? money(ik.callAbove) : ''], ['Part wanted', L2('IK_PART', ik.partPref)], ['Old part back', yn(ik.oldParts)],
+    ['Came by', [L2('IK_VIA', ik.cameVia), ik.viaText].filter(Boolean).join(' - ')], ['May need outside repair', ik.outsideLikely === 'Y' ? T.yesTxt : ''], ['Rack / shelf', ik.rack], ['Customer agreed the terms', yn(ik.terms)]].filter(x => x[1]);
+}
+function intakeCard(j, canEdit) {
+  const ik = j.intake || {}, rows = ikText(ik), c = h('div', { class: 'card', id: 'intakeCard' }, h('h3', { text: T.jbIntakeTitle }));
+  c.appendChild(rows.length ? kv(rows) : h('p', { class: 'hint', text: T.none }));
+  if (canEdit) c.appendChild(h('div', { class: 'btns' }, btn(T.jbIntakeEdit, () => actionDialog({ title: T.jbIntakeEdit, wide: true, action: 'job.intake', init: Object.assign({ cameVia: 'SELF' }, ik), fields: intakeFields(false),
+    build: v => { const d = intakeSplit(Object.assign({}, v)); return { id: j.id, intake: d.intake }; }, ok: () => T.jbIntakeSaved }), 'sec', { id: 'jobIntakeEdit' })));
+  return c;
+}
+function callsCard(j, open) {
+  const c = h('div', { class: 'card', id: 'callsCard' }, h('h3', { text: T.jbCallsTitle }));
+  (j.calls || []).forEach(x => c.appendChild(note(x.calledAt ? fmt(T.jbCallOk, { at: fmtDT(x.askedAt), done: fmtDT(x.calledAt) }) + (x.late ? ' (late)' : '') : fmt(x.late ? T.jbCallLate : T.jbCallOpen, { at: fmtDT(x.askedAt), due: fmtDT(x.dueAt) }), x.late ? 'bad' : (x.calledAt ? 'ok' : 'warn'))));
+  const note1 = { k: 'note', l: T.jbCallNote, t: 'area', max: 300 };
+  const b = h('div', { class: 'btns' });
+  if (open) { b.appendChild(btn(T.jbCallAsk, () => actionDialog({ title: T.jbCallAsk, action: 'job.callAsk', fields: [note1], build: v => ({ id: j.id, note: v.note }), ok: () => T.jbCallSaved }), 'sec', { id: 'jobCallAsk' }));
+    b.appendChild(btn(T.jbCallDone, () => actionDialog({ title: T.jbCallDone, action: 'job.call', fields: [note1], build: v => ({ id: j.id, note: v.note }), ok: () => T.jbCallSaved }), 'sec', { id: 'jobCallDone' })); }
+  b.appendChild(btn(T.jbComplaint, () => actionDialog({ title: T.jbComplaint, action: 'job.complaint', fields: [{ k: 'source', l: T.jbCompSrc, t: 'sel', req: true, placeholder: true, o: opts('COMPLAINT_SRC') }, { k: 'text', l: T.jbCompText, t: 'area', req: true, max: 300 },
+    { k: 'selfResolved', l: T.jbCompSelf, t: 'check', dflt: isMgr() ? 'N' : 'Y', ro: !isMgr() }], build: v => ({ id: j.id, source: v.source, text: v.text, selfResolved: isMgr() ? v.selfResolved : 'Y' }), ok: () => T.jbCompSaved }), 'sec', { id: 'jobComplaint' }));
+  c.appendChild(b);
+  return c;
+}
+/* the job slip as a PDF: downloaded, and WhatsApp opened on the customer's chat with the message (the PDF is attached by hand: WhatsApp lets no page attach a file) */
+async function slipPdf(b, j, kind) {
+  b.disabled = true; const r = await api('job.slipPdf', { id: j.id, kind }); b.disabled = false;
+  if (!r.ok) { notify(r.msg, 'bad'); return; }
+  try {
+    const bin = atob(r.pdf), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })), a = h('a', { href: url, download: r.name || (j.id + '.pdf') });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { notify(String(e && e.message || e), 'bad'); return; }
+  if (r.waLink && /^https:\/\/wa\.me\//.test(r.waLink)) { window.open(r.waLink, '_blank', 'noopener'); if (kind === 'INTAKE' && !yes(j.slipSent)) api('job.slipSent', { id: j.id, via: 'WHATSAPP' }); }
+  notify(T.jbPdfReady, 'ok');
+}
+function techMonthDialog() {
+  const m = openModal({ title: T.tmTitle, full: true }), now = new Date(), months = [];
+  for (let i = 0; i < 6; i++) { const d = new Date(now.getFullYear(), now.getMonth() - i, 1); const v = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); months.push({ v, t: v }); }
+  const F = mkForm([{ k: 'month', l: T.tmMonth, t: 'sel', req: true, o: months, dflt: months[0].v }].concat(isMgr() ? [{ k: 'techId', l: T.tmTech, t: 'sel', req: true, o: techOpts, dflt: (techOpts()[0] || {}).v }] : []));
+  const out = h('div', { id: 'tmOut' });
+  const show = () => { const v = F.get(); out.textContent = ''; load(out, 'job.techMonth', { month: v.month, techId: v.techId }, (r, box) => drawTechMonth(box, r)); };
+  append(m.body, [F.el, h('div', { class: 'btns' }, btn(T.tmShow, show, '', { id: 'tmShow' })), out]);
+  append(m.foot, h('div', { class: 'foot-btns' }, btn(T.close, () => m.close(), 'sec')));
+  show();
+  return m;
+}
+function drawTechMonth(box, r) {
+  const ok = x => (x ? '✅ ' + T.yesTxt : '❌ ' + T.noTxt), hd = r.head || {};
+  box.appendChild(h('h3', { text: (r.techName || '') + ' - ' + r.month }));
+  box.appendChild(h('div', { class: 'card' }, kv([[T.tmJobs, r.jobsInMonth + ' / ' + r.myJobs], [T.tmShare, r.sharePct + '%'], [T.tmSameDay, String(r.sameDay)], [T.tmSameDayBonus, money(r.sameDayBonus)], [T.tmLate3, String(r.late3)],
+    [T.tmComebacks, (r.comebacks || []).length ? r.comebacks.join(', ') : T.none], [T.tmRate, r.commissionPct + '%'], r.commission != null ? [T.tmCommission, money(r.commission)] : null,
+    [T.tmAcc, money(r.accessories) + ' → ' + money(r.accessoryCommission)], [T.tmUpg, money(r.upgrades) + ' → ' + money(r.upgradeCommission)]].filter(Boolean))));
+  const ck = r.targetChecks || {};
+  box.appendChild(h('div', { class: 'card' }, h('h3', { text: T.tmChecks }), kv([[T.tmCheckSD, ok(ck.sameDay10)], [T.tmCheckShare, ok(ck.share40)], [T.tmCheckLate, ok(ck.late3Max4)]]), h('p', { class: 'hint', text: T.tmCheckManual })));
+  box.appendChild(h('div', { class: 'card' }, h('h3', { text: T.tmHead }), kv([[T.tmCb, [hd.callbacksAsked, hd.callbacksOnTime, (hd.callbacksLate || []).length, hd.callbacksOpen].join(' / ')], [T.tmCbBonus, ok(hd.callbackBonus)],
+    [T.tmComp, (hd.complaints || []).length ? hd.complaints.join('; ') : T.none], [T.tmCompSelf, String(hd.complaintsSelfSolved || 0)], [T.tmCompBonus, ok(hd.complaintBonus)]]),
+    (hd.callbacksLate || []).length ? note(hd.callbacksLate.join(', '), 'bad') : null));
 }
