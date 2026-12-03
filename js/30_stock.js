@@ -2,7 +2,7 @@
 'use strict';
 Object.assign(C, { STORAGE_TYPE: { SSD: 'SSD', HDD: 'HDD', EMMC: 'eMMC', ANY: 'Any type' }, HIST_KIND: { SCAN: 'Scan', CHANGE: 'Change', HISTORY: 'Change', MOVE: 'Movement', PART: 'Part', SALE: 'Sale', RETURN: 'Return', APPROVAL: 'Approval', INCIDENT: 'Incident' } });
 Object.assign(T, {
-  lapTitle: 'Laptop {id}', fId: 'Stock ID', fModel: 'Laptop model', fCpu: 'Processor (generation)', fRamSt: 'RAM / Storage', fTouch: 'Touch', fSerial: 'Serial No.', fStatus: 'Status', fState: 'State', fSection: 'Section',
+  lapTitle: 'Laptop {id}', fId: 'Stock ID', fModel: 'Laptop model', fCpu: 'Processor (generation)', fRamSt: 'RAM / Storage', fTouch: 'Touch', fGpu: 'Graphics card', fSerial: 'Serial No.', fStatus: 'Status', fState: 'State', fSection: 'Section',
   fCheckedBy: 'Checked by', fLastScan: 'Last pendrive scan', fScanStatus: 'Scan status', fAge: 'Days in stock', fArrived: 'Arrival date', fCharger: 'Charger', fType: 'Type', fBrand: 'Brand', fModelOnly: 'Model',
   fRam: 'RAM (GB)', fSt1: 'Storage 1 (GB)', fSt1t: 'Storage 1 type', fSt2: 'Storage 2 (GB)', fSt2t: 'Storage 2 type', fSource: 'Source', fScanMode: 'Scan mode', fSeal: 'Seal number', fVerified: 'Verified',
   fWarrantyTill: 'Dealer warranty till', fBatt: 'Battery health', fDisk: 'Disk life', fTag: 'Tag price', fMin: 'Minimum price', fFlags: 'Flags', fNotes: 'Notes', fNote: 'Note', fReason: 'Reason', fChargerW: 'Charger (watts)',
@@ -58,7 +58,8 @@ function specFields(it, o) {
     { k: 'model', l: T.fModelOnly, req: !!o.req, max: 60 }, { k: 'cpu', l: T.fCpu, max: 60, hint: T.cpuHint, wide: true },
     { k: 'ramGb', l: T.fRam, t: 'sel', o: () => L().ramGb || [], ph: T.notKnown }, { k: 'st1gb', l: T.fSt1, t: 'sel', o: storageGbOpts, ph: T.notKnown, dflt: sp[0] && String(sp[0].gb) },
     { k: 'st1type', l: T.fSt1t, t: 'sel', o: opts('STORAGE_TYPE', ['SSD', 'HDD', 'EMMC']), dflt: sp[0] && sp[0].type }, { k: 'st2gb', l: T.fSt2, t: 'sel', o: storageGbOpts, ph: T.none, dflt: sp[1] && String(sp[1].gb) },
-    { k: 'st2type', l: T.fSt2t, t: 'sel', o: opts('STORAGE_TYPE', ['SSD', 'HDD', 'EMMC']), dflt: sp[1] && sp[1].type }];
+    { k: 'st2type', l: T.fSt2t, t: 'sel', o: opts('STORAGE_TYPE', ['SSD', 'HDD', 'EMMC']), dflt: sp[1] && sp[1].type },
+    { k: 'gpuGb', l: T.fGpu, t: 'sel', o: opts('GPU'), req: !!o.req, placeholder: true, dflt: it.gpu || undefined }]; /* round 94 (owner 3 Dec) */
 }
 function storageParts(v) { const a = []; if (v.st1gb) a.push({ gb: Number(v.st1gb), type: v.st1type || 'SSD' }); if (v.st2gb) a.push({ gb: Number(v.st2gb), type: v.st2type || 'HDD' }); return a; }
 function stripSpec(v) { const d = Object.assign({}, v); ['st1gb', 'st1type', 'st2gb', 'st2type'].forEach(k => delete d[k]); if (d.ramGb) d.ramGb = Number(d.ramGb); d.storageParts = storageParts(v); return d; }
@@ -81,7 +82,7 @@ function drawLaptop(box, r, m) {
   if (it.reserve) box.appendChild(note(it.reserve.kind === 'SALE_REQUEST' && Number(it.reserve.price) > 0 ? fmt(T.reqBox, { customer: it.reserve.customer, price: money(it.reserve.price), till: fmtDate(it.reserve.expiresAt), id: it.reserve.id }) : fmt(T.reserveBox, { customer: it.reserve.customer, till: fmtDate(it.reserve.expiresAt), id: it.reserve.id }), 'warn')); /* R46A-02 */
   if ((it.flags || []).indexOf('AWAITING_PICKUP') >= 0 || (it.flags || []).indexOf('PICKUP_PENDING') >= 0) box.appendChild(note(T.pickupBox, 'warn'));
   const wl = it.warrantyDaysLeft;
-  const left = h('div', { class: 'card' }, kv([[T.fModel, modelText(it)], [T.fType, lbl('TYPE', it.type)], [T.fCpu, it.cpu], [T.fRamSt, ramSt(it)], [T.fTouch, lbl('TOUCH', it.touch)], [T.fSerial, it.serial], [T.fCharger, lbl('CHARGER', it.charger)],
+  const left = h('div', { class: 'card' }, kv([[T.fModel, modelText(it)], [T.fType, lbl('TYPE', it.type)], [T.fCpu, it.cpu], [T.fRamSt, ramSt(it)], [T.fTouch, lbl('TOUCH', it.touch)], [T.fGpu, it.gpu ? lbl('GPU', it.gpu) : T.notKnown], [T.fSerial, it.serial], [T.fCharger, lbl('CHARGER', it.charger)],
     [T.fSource, lbl('SOURCE', it.source)], [T.fArrived, it.arrivedOn ? fmtDate(it.arrivedOn) : ''], [T.fAge, it.ageDays == null ? '' : String(it.ageDays)],
     [T.fWarrantyTill, it.warrantyTill ? fmtDate(it.warrantyTill) + (wl == null ? '' : ' — ' + (wl < 0 ? T.expired : fmt(T.daysLeft, { n: wl }))) : (it.warrantyUnknown === 'Y' ? T.warrantyUnknown : '')],
     [T.fTag, it.tagPrice != null && it.tagPrice !== '' ? money(it.tagPrice) : ''], [T.fMin, it.minPrice != null && it.minPrice !== '' ? money(it.minPrice) : '']]));
@@ -194,7 +195,7 @@ function editDialog(it) {
     mgr ? [{ k: 'dealerId', l: T.fDealer, t: 'sel', o: () => dealerOpts() }, { k: 'arrivedOn', l: T.fArrived, t: 'date', maxToday: true }, { k: 'billNo', l: T.fBillNo, max: 40 }, { k: 'billDate', l: T.fBillDate, t: 'date', maxToday: true },
       { k: 'warrantyDays', l: T.fWarrantyDays, t: 'sel', o: warrantyOpts }, { k: 'tagPrice', l: T.fTag, t: 'money' }, { k: 'minPrice', l: T.fMin, t: 'money' }] : [],
     [{ k: 'note', l: T.fNote, t: 'area', max: 300 }, { k: 'reason', l: T.edReason, t: 'area', max: 200, req: it.state === 'SOLD', show: () => it.state === 'SOLD' }]);
-  const init = Object.assign({}, it, { warrantyDays: it.warrantyDays == null ? '' : String(it.warrantyDays), note: '' });
+  const init = Object.assign({}, it, { gpuGb: it.gpu || '', warrantyDays: it.warrantyDays == null ? '' : String(it.warrantyDays), note: '' });
   return actionDialog({ title: fmt(T.edTitle, { id: it.id }), wide: true, action: 'stock.edit', fields, init,
     build: (v, F) => {
       const ch = F.changed(), f = {}; let st = false;
@@ -223,7 +224,7 @@ function oldNoScanDialog(sticker) {
 }
 
 /* ---------- V5 stock list ---------- */
-const STOCK_COLS = () => [{ k: 'id', l: T.fId, main: true }, { k: 'model', l: T.fModel, main: true, v: modelText }, { k: 'cpu', l: T.fCpu }, { k: 'ramSt', l: T.fRamSt, v: ramSt }, { k: 'touch', l: T.fTouch, v: r => lbl('TOUCH', r.touch) },
+const STOCK_COLS = () => [{ k: 'id', l: T.fId, main: true }, { k: 'model', l: T.fModel, main: true, v: modelText }, { k: 'cpu', l: T.fCpu }, { k: 'ramSt', l: T.fRamSt, v: ramSt }, { k: 'gpu', l: T.fGpu, v: it => (it.gpu ? lbl('GPU', it.gpu) : '') }, { k: 'touch', l: T.fTouch, v: r => lbl('TOUCH', r.touch) },
   { k: 'serial', l: T.fSerial }, { k: 'status', l: T.fStatus, card: true, v: r => lbl('STATUS', r.status), el: r => pill('STATUS', r.status) }, { k: 'lastPendriveBy', l: T.fCheckedBy, v: r => userName(r.lastPendriveBy) }];
 VIEWS.stock = {
   title: T.slTitle, perm: () => has('stock.view'),
