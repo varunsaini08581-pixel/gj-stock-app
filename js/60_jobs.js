@@ -222,7 +222,7 @@ function intakeFields(forCreate) {
     { k: 'since', l: 'Since when / what happened', max: 120, wide: true }, { k: 'prevRepair', l: 'Repaired somewhere else before? Where', max: 60 },
     { k: 'wants', l: 'Customer wants', t: 'sel', req: r, placeholder: true, o: opts('IK_WANTS') }, { k: 'upgrade', l: 'Upgrade wanted', t: 'multi', o: opts('IK_UPG') }, { k: 'upgradeText', l: 'Upgrade details / software list', max: 60 },
     { k: 'backup', l: 'Data backup needed?', t: 'sel', req: r, placeholder: true, o: YNO }, { k: 'pwRefused', l: 'The customer did not give the password', t: 'check' },
-    { k: 'diagTold', l: 'Diagnosis fee Rs 350 told (adjusted in the bill)', t: 'check', req: r }, { k: 'urgent', l: 'Urgent / same day', t: 'check' },
+    { k: 'diagTold', l: 'Diagnosis fee Rs 400 told (adjusted in the bill)', t: 'check', req: r }, { k: 'urgent', l: 'Urgent / same day', t: 'check' },
     { k: 'estMax', l: 'Estimate up to (if a range)', t: 'money' }, { k: 'callAbove', l: 'Call the customer before the bill goes above', t: 'money' },
     { k: 'partPref', l: 'Part wanted', t: 'sel', placeholder: true, o: opts('IK_PART') }, { k: 'oldParts', l: 'Old part back to the customer?', t: 'sel', placeholder: true, o: YNO },
     { k: 'cameVia', l: 'How did the laptop come?', t: 'sel', req: r, dflt: 'SELF', o: opts('IK_VIA') }, { k: 'viaText', l: 'Courier tracking / that person\'s name and phone', max: 80, req: r, show: v => v.cameVia && v.cameVia !== 'SELF' },
