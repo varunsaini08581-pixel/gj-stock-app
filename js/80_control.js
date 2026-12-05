@@ -24,7 +24,7 @@ Object.assign(T, { apAllowScope: 'Who may sign in on this device', apAllowAll: '
   apAllowNoList: 'The staff list could not be loaded, so nobody can be ticked. Reload the page, or choose "All staff" if that is what you want.' });
 Object.assign(T, {
   apTitle: 'Approvals', apEmpty: 'Nothing is waiting for approval.', apId: 'Request', apType: 'Type', apRef: 'Reference', apSummary: 'Summary', apBy: 'Requested by', apAge: 'Waiting (working hours)', apDown: 'Downgrade', apDownHint: 'Shows a downgrade — open it individually',
-  apPendriveCheck: 'Compare the pairing code and the USB serial with the screen of the pendrive in front of you.', apOwn: 'Waiting for the owner', apOwnerOnly: 'Only the owner can decide', apSelect: 'Select', apApproveSel: 'Approve selected', apSelNone: 'Tick the requests to approve.', apSelOld: 'Select all old stock', apSelOldDone: '{n} old-stock entries selected. Press "Approve selected" and enter your PIN once.', apBulkTitle: 'Approve {n} selected requests', apBulkDone: '{ok} approved, {bad} not approved.',
+  apPendriveCheck: 'Compare the pairing code and the USB serial with the screen of the pendrive in front of you.', apOwn: 'Waiting for the owner', apOwnerOnly: 'Only the owner can decide', apSelect: 'Select', apApproveSel: 'Approve selected', apSelNone: 'Tick the requests to approve.', apSelOld: 'Select all old stock', apSelOldDone: '{n} old-stock entries selected. Press "Approve selected" and enter your PIN once.', apSelPart: 'Select all parts without PO', apSelPartDone: '{n} parts without PO selected. Press "Approve selected", type the cost of each part and enter your PIN once.', apPartRate: 'Cost of {ref} ({what})', apBulkTitle: 'Approve {n} selected requests', apBulkDone: '{ok} approved, {bad} not approved.',
   apCard: 'Request {id}', apRecord: 'Record', apWhat: 'What happened', apTodo: 'What to do:', apTech: 'For checking (serial numbers and details)', apDiff: 'Differences', apDiffItem: 'Item', apDiffDir: 'Direction', apDiffFrom: 'Before', apDiffTo: 'Now', apSnap: 'Hardware: last accepted and this scan', apSnapField: 'Field', apLatest: 'Last accepted', apCandidate: 'This scan',
   apPhotos: 'Photos', apPhotoMissing: 'Photo missing', apPhotoOk: 'Photo on file', apRates: 'Reference rates of this model', apAvg: 'Average purchase rate', apLast: 'Last purchase rate', apInputs: 'To be filled in by the approver', apOutcome: 'What happens to the laptop',
   apNote: 'Note (required when rejecting)', apApprove: 'Approve', apReject: 'Reject', apDecide: 'Decide', apNoteNeeded: 'Enter a note explaining the rejection.', apApproved: 'Approved.', apRejected: 'Rejected.', apDecided: 'Decision saved.', apStatus: 'Status', apNoReplace: 'New device (do not replace)',
@@ -73,12 +73,12 @@ VIEWS.approvals = {
   title: T.apTitle, perm: () => has('approve'),
   render(root, arg) {
     const picked = {};
-    const bulkOk = r => yes(r.canDecide) && ((!yes(r.hasDown) && (r.type === 'HW_FIRST' || r.type === 'IDENTITY')) || r.type === 'OLD_STOCK'); /* fix round 6 (R6week-02): old stock in the batch */
+    const bulkOk = r => yes(r.canDecide) && ((!yes(r.hasDown) && (r.type === 'HW_FIRST' || r.type === 'IDENTITY')) || r.type === 'OLD_STOCK' || r.type === 'PART_NO_PO'); /* fix round 6 (R6week-02): old stock in the batch; owner 5 Dec 2026: parts without PO */
     /* one PIN for the whole selection; the server takes 100 rows per request, so a long selection is sent in parts */
     const runBulk = async data => {
       const all = []; let last = { ok: true };
       for (let i = 0; i < data.ids.length; i += 100) {
-        last = await callConfirmed('approvals.decideMany', { ids: data.ids.slice(i, i + 100), note: data.note, pin: data.pin });
+        last = await callConfirmed('approvals.decideMany', { ids: data.ids.slice(i, i + 100), note: data.note, pin: data.pin, rates: data.rates });
         if (!last.ok) { if (!all.length) return last; break; }
         (last.results || []).forEach(x => all.push(x));
       }
@@ -90,7 +90,11 @@ VIEWS.approvals = {
     const bulk = btn(T.apApproveSel, () => {
       const rows = lv.rows().filter(r => picked[r.id] && bulkOk(r) && !(r.status && r.status !== 'PENDING')), ids = rows.map(r => r.id); if (!ids.length) { notify(T.apSelNone, 'bad'); return; }
       const listEl = h('div', { id: 'apBulkList' }, h('p', { class: 'intro', text: T.apBulkList }), h('ul', { class: 'bulk-list' }, rows.map(r => h('li', { dataset: { id: r.id }, text: [r.id, lbl('APPR_TYPE', r.type), r.ref, r.summary].filter(Boolean).join(' — ') }))), h('p', { class: 'hint', text: T.apBulkHidden }));
-      actionDialog({ title: fmt(T.apBulkTitle, { n: ids.length }), intro: listEl, action: 'approvals.decideMany', pin: true, submit: T.apApprove, fields: [{ k: 'note', l: T.alAckNote, t: 'area', max: 300 }], build: v => Object.assign({ ids: ids }, v), run: runBulk,
+      /* owner 5 Dec 2026: a part without PO needs its cost - one rate box per part in the batch */
+      const partRows = rows.filter(r => r.type === 'PART_NO_PO');
+      const rateFields = partRows.map(r => ({ k: 'rate_' + r.id, l: fmt(T.apPartRate, { ref: r.ref, what: r.summary || '' }), t: 'money', req: true, min: 1 }));
+      actionDialog({ title: fmt(T.apBulkTitle, { n: ids.length }), intro: listEl, action: 'approvals.decideMany', pin: true, submit: T.apApprove, fields: rateFields.concat([{ k: 'note', l: T.alAckNote, t: 'area', max: 300 }]),
+        build: v => { const rates = {}; partRows.forEach(r => { rates[r.id] = v['rate_' + r.id]; }); return { ids: ids, note: v.note, pin: v.pin, rates: rates }; }, run: runBulk,
         ok: r => { const res = r.results || []; const ok = res.filter(x => yes(x.ok)).length; return fmt(T.apBulkDone, { ok, bad: res.length - ok }) + (r.stopped ? ' ' + r.stopped : ''); } });
     }, 'sec', { id: 'apBulk' });
     /* "Select all old stock": every old-stock entry this person may decide, also the ones not on the visible page */
@@ -106,7 +110,19 @@ VIEWS.approvals = {
       } finally { delete b.dataset.busy; b.disabled = false; }
       notify(fmt(T.apSelOldDone, { n: ids.length }), ids.length ? 'ok' : 'warn');
     }, 'sec', { id: 'apSelOld' });
-    viewHead(root, T.apTitle, [allOld, bulk]);
+    /* owner 5 Dec 2026: "Select all parts without PO" - same as old stock */
+    const allPart = btn(T.apSelPart, async () => {
+      const b = allPart; if (b.dataset.busy) return; b.dataset.busy = '1'; b.disabled = true; let ids = [];
+      try {
+        if (lv.filters) { lv.filters.set('status', 'PENDING'); lv.filters.set('type', 'PART_NO_PO'); }
+        clearPicked(); await lv.reload(); await lv.allRows();
+        if (lv.rows().length < lv.total()) return;
+        ids = lv.rows().filter(x => x.type === 'PART_NO_PO' && yes(x.canDecide) && !(x.status && x.status !== 'PENDING')).map(x => x.id); ids.forEach(id => { picked[id] = true; });
+        root.querySelectorAll('input[data-pick]').forEach(c => { if (picked[c.dataset.pick]) c.checked = true; });
+      } finally { delete b.dataset.busy; b.disabled = false; }
+      notify(fmt(T.apSelPartDone, { n: ids.length }), ids.length ? 'ok' : 'warn');
+    }, 'sec', { id: 'apSelPart' });
+    viewHead(root, T.apTitle, [allOld, allPart, bulk]);
     const lv = listView(root, { action: 'approvals.list', name: 'Approvals', title: T.apTitle, empty: T.apEmpty, search: false, onRow: r => openApproval(r.id),
       filters: [{ k: 'status', l: T.apStatus, t: 'sel', req: true, o: opts('APPR_STATUS'), dflt: 'PENDING' }, { k: 'type', l: T.apType, t: 'sel', o: opts('APPR_TYPE'), ph: T.all }],
       cols: [{ k: 'sel', l: T.apSelect, act: true, noCsv: true, el: r => (r.status && r.status !== 'PENDING' ? null : (bulkOk(r) ? h('label', { class: 'tick' }, h('input', { type: 'checkbox', 'aria-label': T.apSelect + ' ' + r.id, checked: !!picked[r.id], dataset: { pick: r.id } })) : (yes(r.hasDown) ? h('span', { class: 'pill bad', title: T.apDownHint, text: T.apDown }) : null))) },
