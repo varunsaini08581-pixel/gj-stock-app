@@ -83,6 +83,12 @@ function drawJob(box, j, m) {
     build: v => Object.assign({ id: j.id, outcome: v.outcome, reason: v.reason }, v.outcome === 'SOLD_FOR_DUES' ? { amount: v.amount, payMode: v.payMode } : {}), ok: x => (x.approvalId ? T.jbAbandonAsked : T.jbAbandoned) }), 'sec'));
   if (full && has('job.cancel') && open) A.appendChild(btn(T.jbCancel, () => actionDialog({ title: fmt(T.jbCancelTitle, { id: j.id }), intro: T.jbCancelIntro, action: 'job.cancel', danger: true, submit: T.jbCancel, fields: [{ k: 'reason', l: T.fReason, t: 'area', req: true, max: 200 }], build: v => ({ id: j.id, reason: v.reason }), ok: r => (r.approvalId ? T.sentForApproval : T.jbCancelled) }), 'sec'));
   if (full && isMgr() && !open && j.type !== 'QUICK' && (j.status !== 'ABANDONED' || isAdmin())) A.appendChild(btn(T.jbReopen, () => actionDialog({ title: T.jbReopen, action: 'job.reopen', fields: [{ k: 'reason', l: T.fReason, t: 'area', req: true, max: 200 }], build: v => ({ id: j.id, reason: v.reason }), ok: T.jbReopened }), 'sec'));
+  /* owner 9 Dec 2026: a laptop that already went back to the customer - mark it delivered on the day it went (money of that day) */
+  if (has('job.deliverPast') && open) A.appendChild(btn(T.jbPastBtn, () => actionDialog({ title: fmt(T.jbPastTitle, { id: j.id }), intro: T.jbPastIntro, action: 'job.deliverPast', pin: true, submit: T.jbPastBtn,
+    init: { deliveredOn: todayISO(), finalAmount: j.finalAmount != null && j.finalAmount !== '' ? Number(j.finalAmount) : '' },
+    fields: [{ k: 'deliveredOn', l: T.jbPastDate, t: 'date', req: true, maxToday: true }, { k: 'finalAmount', l: T.jbPastAmount, t: 'money', req: true, min: 0 }, { k: 'payMode', l: T.jbPastPay, t: 'sel', placeholder: true, o: payOpts1 },
+      { k: 'billNo', l: T.jbPastBill, max: 40 }, { k: 'collectedBy', l: T.jbCollector, max: 60, hint: T.jbCollectorHint }, { k: 'note', l: T.jbNote, max: 200, wide: true }],
+    build: v => Object.assign({ id: j.id }, v), ok: () => T.jbPastDone, after: () => refresh() }), 'sec', { id: 'jobPast' }));
   box.appendChild(A);
   /* slips: only for roles that may see the pickup PIN */
   if (has('job.pin') && (open || awaiting(j))) {
@@ -97,7 +103,9 @@ function drawJob(box, j, m) {
         Array.from(sm.el.querySelectorAll('.foot-btns button')).filter(b => b.textContent === T.print).forEach(b => b.addEventListener('click', () => mark('PRINT')));
       }
     };
-    box.appendChild(h('div', { class: 'card' }, h('h3', { text: T.jbSlips }), h('p', { class: 'hint', text: yes(j.slipSent) ? T.jbSlipSent : '' }), h('div', { class: 'btns' }, btn(T.jbSlipPdf, e => slipPdf(e.currentTarget, j, 'INTAKE'), '', { id: 'slipPdf' }), btn(T.jbSlipIntake, e => slip(e.currentTarget, 'INTAKE'), 'sec', { id: 'slipIntake' }), j.status === 'READY' ? btn(T.jbSlipReady, e => slip(e.currentTarget, 'READY'), 'sec', { id: 'slipReady' }) : null)));
+    const mailBtn = btn(T.jbMailBtn, () => actionDialog({ title: T.jbMailBtn, action: 'job.mailSlip', submit: T.jbMailSend, init: { email: j.email || (j.intake || {}).email || '' }, fields: [{ k: 'email', l: T.jbEmail, t: 'email', req: true, wide: true }],
+      build: v => ({ id: j.id, email: v.email }), ok: r => (r.mailed === 'Y' ? fmt(T.jbMailedTo, { email: r.email }) : fmt(T.jbMailNot, { why: r.mailWhy || '' })), after: () => refresh() }), 'sec', { id: 'jobMail' });
+    box.appendChild(h('div', { class: 'card' }, h('h3', { text: T.jbSlips }), !(j.email || (j.intake || {}).email) ? note(T.jbNoEmail, 'warn') : null, h('p', { class: 'hint', text: yes(j.slipSent) ? T.jbSlipSent : '' }), h('div', { class: 'btns' }, mailBtn, btn(T.jbSlipPdf, e => slipPdf(e.currentTarget, j, 'INTAKE'), '', { id: 'slipPdf' }), btn(T.jbSlipIntake, e => slip(e.currentTarget, 'INTAKE'), 'sec', { id: 'slipIntake' }), j.status === 'READY' ? btn(T.jbSlipReady, e => slip(e.currentTarget, 'READY'), 'sec', { id: 'slipReady' }) : null)));
   } else if (full && open && !yes(j.slipSent)) box.appendChild(note(T.jbSlipNotSent, 'warn'));
   if (full) {
     box.appendChild(h('div', { class: 'sect' }, h('h3', { text: T.jbEstimates }), canEdit && open ? btn(T.jbEstAdd, () => actionDialog({ title: T.jbEstAdd, action: 'job.estimate', fields: [{ k: 'amount', l: T.jbEstAmount, t: 'money', req: true, min: 0 }, { k: 'customerApproved', l: T.jbEstApproved, t: 'check' }, { k: 'how', l: T.jbEstHow, max: 120, wide: true }], build: v => Object.assign({ id: j.id }, v) }), 'sec sm', { id: 'estAdd' }) : null));
@@ -142,24 +150,20 @@ function deliverBox(j) {
     { k: 'splitCASH', l: fmt(T.seSplit, { mode: lbl('PAY', 'CASH') }), t: 'money', show: v => v.payMode === 'MIXED' }, { k: 'splitUPI', l: fmt(T.seSplit, { mode: lbl('PAY', 'UPI') }), t: 'money', show: v => v.payMode === 'MIXED' },
     { k: 'splitCARD', l: fmt(T.seSplit, { mode: lbl('PAY', 'CARD') }), t: 'money', show: v => v.payMode === 'MIXED' }, { k: 'splitBANK', l: fmt(T.seSplit, { mode: lbl('PAY', 'BANK') }), t: 'money', show: v => v.payMode === 'MIXED' },
     adv5 > 0 ? { k: 'advanceRefund', l: fmt(T.jbAdvRefund, { advance: money(adv5) }), t: 'money', req: true, min: 0, show: v => over5(v) > 0 } : null, adv5 > 0 ? { k: 'advanceRefundMode', l: T.jbAdvRefundMode, t: 'sel', req: true, placeholder: true, o: payOpts1, show: v => over5(v) > 0 } : null,
-    mgr ? { k: 'noPin', l: T.jbNoPin, t: 'check', hint: T.jbNoPinIntro } : null, { k: 'customerPin', l: T.jbCustPin, t: 'digits', len: 4, req: true, show: v => v.noPin !== 'Y' },
-    { k: 'idType', l: T.jbIdType, t: 'sel', req: true, o: opts('ID_TYPE'), show: v => v.noPin === 'Y' }, { k: 'last4', l: T.jbIdLast4, t: 'digits', len: 4, req: true, show: v => v.noPin === 'Y' },
-    { k: 'collName', l: T.jbCollector, max: 60, req: false }, { k: 'collMobile', l: T.jbCollectorMobile, t: 'mobile' }, { k: 'oldPartsReturned', l: T.jbOldParts, t: 'sel', req: true, placeholder: true, o: opts('OLD_PARTS') },
+    { k: 'collName', l: T.jbCollector, max: 60, req: false, hint: T.jbCollectorHint }, { k: 'collMobile', l: T.jbCollectorMobile, t: 'mobile' }, { k: 'oldPartsReturned', l: T.jbOldParts, t: 'sel', req: true, placeholder: true, o: opts('OLD_PARTS') },
     { k: 'itemsReturned', l: T.jbItemsReturned, t: 'check', req: true }, mgr ? { k: 'noScanReason', l: T.jbNoScanReason, max: 200, wide: true } : null, mgr ? { k: 'partsNotSeenReason', l: T.jbPartsNotSeen, max: 200, wide: true } : null, { k: 'pin', l: T.yourPin, t: 'pin', req: true }].filter(Boolean));
   const err = h('div', { class: 'errbox', role: 'alert', hidden: true });
   const U = unsureGuard(err, () => [F.el]); /* R37B-01: the delivery boxes are locked after an unsure answer; the button sends the same delivery again */
   const b = btn(T.jbDeliverBtn, async () => {
     if (b.dataset.busy) return; err.hidden = true; const bad = F.check(); if (bad) { err.textContent = bad; err.hidden = false; return; }
     const v = F.get();
-    if (v.noPin === 'Y' && !v.collName) { F.mark('collName', ''); err.textContent = fmt(T.required, { field: T.jbCollector }); err.hidden = false; return; }
     const d = { id: j.id, billNo: v.billNo, payMode: v.payMode, itemsReturned: v.itemsReturned, oldPartsReturned: v.oldPartsReturned, pin: v.pin };
-    if (v.noPin === 'Y') d.idProof = { type: v.idType, last4: v.last4 }; else d.customerPin = v.customerPin;
     if (v.collName) d.collectedBy = { name: v.collName, mobile: v.collMobile }; if (v.noScanReason) d.noScanReason = v.noScanReason; if (v.partsNotSeenReason) d.partsNotSeenReason = v.partsNotSeenReason;
     if (cancelledJob) d.finalAmount = v.finalAmount; if (over5(v) > 0) { d.advanceRefund = v.advanceRefund; d.advanceRefundMode = v.advanceRefundMode; }
     if (v.payMode === 'MIXED') { d.paySplit = {}; ['CASH', 'UPI', 'CARD', 'BANK'].forEach(k => { if (v['split' + k]) d.paySplit[k] = v['split' + k]; }); }
     b.dataset.busy = '1'; b.disabled = true; const r = await U.run(() => callConfirmed('job.deliver', d), b); /* R37B-01 */ delete b.dataset.busy; b.disabled = false;
     if (r.cancelled) return;
-    if (!r.ok) { F.clearErr(); if (r.field) F.mark(r.field, ''); if (r.code === 'PICKUP_PIN_WRONG') { F.set('customerPin', ''); F.mark('customerPin', ''); } if (r.code === 'AUTH_PIN_WRONG') F.mark('pin', ''); err.textContent = r.msg; err.hidden = false; return; }
+    if (!r.ok) { F.clearErr(); if (r.field) F.mark(r.field, ''); if (r.code === 'AUTH_PIN_WRONG') F.mark('pin', ''); err.textContent = r.msg; err.hidden = false; return; }
     notify(T.jbDelivered, 'ok'); refresh();
   }, '', { id: 'jobDeliver' });
   const nsw = jobNoScanWait(j); /* R46A-04: said before the counter fills the form (the server stays the guard: the request may be decided meanwhile) */
@@ -183,7 +187,7 @@ function jobNoScanDialog(sticker) {
       { k: 'estimate', l: T.jbEstimate, t: 'money' }, { k: 'advance', l: T.jbAdvance, t: 'money' }, { k: 'advanceMode', l: T.jbAdvMode, t: 'sel', req: true, o: payOpts1, show: v => Number(v.advance) > 0 }, { k: 'promisedDate', l: T.jbPromised, t: 'date' },
       { k: 'devicePassword', l: T.jbPassword, max: 60 }, { k: 'techId', l: T.jnTech, t: 'sel', req: true, placeholder: true, ph: T.jnTechPh, o: techOpts }, { k: 'comebackOf', l: T.jnComeback, t: 'code', sticker: 'RJ', cam: false }]),
     build: v => { const d = Object.assign({}, v); const sp = s => String(s || '').split(/[\s,;]+/).map(x => x.trim().toUpperCase()).filter(Boolean); if (v.ramSerials || v.diskSerials) d.typedSerials = { ram: sp(v.ramSerials), disk: sp(v.diskSerials) }; delete d.ramSerials; delete d.diskSerials; d.receivedWith = v.receivedWith || []; intakeSplit(d); if (!(d.intake.body || []).length && !d.condition) { notify(T.jbCondNeed, 'bad'); return null; } return d; },
-    ok: r => fmt(T.jnCreated, { id: r.jobId }) + (r.approvalId ? ' ' + T.sentForApproval : ''), after: r => openJob(r.jobId) });
+    ok: r => fmt(T.jnCreated, { id: r.jobId }) + (r.approvalId ? ' ' + T.sentForApproval : '') + ' ' + (r.mailed === 'Y' ? T.jbMailed : fmt(T.jbMailNot, { why: r.mailWhy || '' })), after: r => openJob(r.jobId) });
 }
 function quickDialog() {
   return actionDialog({ title: T.jqTitle, intro: T.jqIntro, action: 'job.quick', fields: [{ k: 'customer', l: T.fCustomer, req: true, max: 60 }, { k: 'mobile', l: T.fMobile, t: 'mobile', req: true }, { k: 'work', l: T.jqWork, t: 'area', req: true, max: 200 }, { k: 'amount', l: T.jqAmount, t: 'money', req: true, min: 0 },
@@ -207,12 +211,13 @@ Object.assign(T, {
   tmHead: 'Repairing Head', tmCb: 'Callbacks asked / on time / late / still open', tmCbBonus: 'Callback bonus Rs 1,000', tmComp: 'Complaints counted', tmCompSelf: 'Solved and reported (not counted)', tmCompBonus: 'No-complaint bonus Rs 1,000',
   yesTxt: 'Yes', noTxt: 'No', none: 'None'
 });
-const IKF = ['waNo', 'altMobile', 'city', 'custType', 'source', 'gjRef', 'warranty', 'power', 'display', 'body', 'wsticker', 'mark', 'since', 'prevRepair', 'wants', 'upgrade', 'upgradeText', 'backup', 'pwRefused', 'diagTold', 'urgent', 'estMax', 'callAbove', 'partPref', 'oldParts', 'cameVia', 'viaText', 'outsideLikely', 'rack', 'terms'];
+const IKF = ['email', 'waNo', 'altMobile', 'city', 'custType', 'source', 'gjRef', 'warranty', 'power', 'display', 'body', 'wsticker', 'mark', 'since', 'prevRepair', 'wants', 'upgrade', 'upgradeText', 'backup', 'pwRefused', 'diagTold', 'urgent', 'estMax', 'callAbove', 'partPref', 'oldParts', 'cameVia', 'viaText', 'outsideLikely', 'rack', 'terms'];
 const YNO = () => [{ v: 'Y', t: T.yesTxt }, { v: 'N', t: T.noTxt }];
 /* the job card details: forCreate = the new-job form (required boxes, as on the pendrive) */
 function intakeFields(forCreate) {
   const r = !!forCreate;
   return [{ k: 'ikHead', t: 'static', l: T.jbIntakeTitle },
+    { k: 'email', l: T.jbEmail, t: 'email', req: r, wide: true, hint: T.jbEmailHint },
     { k: 'waNo', l: 'WhatsApp number (if different)', t: 'mobile' }, { k: 'altMobile', l: 'Another number (family)', t: 'mobile' }, { k: 'city', l: 'City / area', max: 40 },
     { k: 'custType', l: 'Customer type', t: 'sel', req: r, placeholder: true, o: opts('IK_CUST') }, { k: 'source', l: 'How did the customer find us?', t: 'sel', placeholder: true, o: opts('IK_SRC') },
     { k: 'gjRef', l: 'GJ sticker / bill number (if bought from GJ)', max: 20 },
@@ -247,7 +252,7 @@ function payCard(j, open) {
 }
 function ikText(ik) {
   const L2 = (g, c) => (c ? lbl(g, c) : ''), list = (g, a) => (a || []).map(c => lbl(g, c)).join(', '), yn = x => (x === 'Y' ? T.yesTxt : (x === 'N' ? T.noTxt : ''));
-  return [['WhatsApp number', ik.waNo], ['Another number', ik.altMobile], ['City / area', ik.city], ['Customer type', L2('IK_CUST', ik.custType)], ['Found us through', L2('IK_SRC', ik.source)], ['GJ sticker / bill', ik.gjRef],
+  return [[T.jbEmail, ik.email], ['WhatsApp number', ik.waNo], ['Another number', ik.altMobile], ['City / area', ik.city], ['Customer type', L2('IK_CUST', ik.custType)], ['Found us through', L2('IK_SRC', ik.source)], ['GJ sticker / bill', ik.gjRef],
     ['Warranty', L2('IK_WAR', ik.warranty)], ['Power', L2('IK_POWER', ik.power)], ['Display', L2('IK_DISP', ik.display)], ['Body', list('IK_BODY', ik.body)], ['GJ warranty sticker', L2('IK_WST', ik.wsticker)], ['Identifying mark', ik.mark],
     ['Since / what happened', ik.since], ['Repaired before at', ik.prevRepair], ['Customer wants', L2('IK_WANTS', ik.wants)], ['Upgrade', [list('IK_UPG', ik.upgrade), ik.upgradeText].filter(Boolean).join(' - ')],
     ['Data backup needed', yn(ik.backup)], ['Password not given', ik.pwRefused === 'Y' ? T.yesTxt : ''], ['Diagnosis fee told', yn(ik.diagTold)], ['Urgent', ik.urgent === 'Y' ? T.yesTxt : ''],
@@ -308,3 +313,13 @@ function drawTechMonth(box, r) {
     [T.tmComp, (hd.complaints || []).length ? hd.complaints.join('; ') : T.none], [T.tmCompSelf, String(hd.complaintsSelfSolved || 0)], [T.tmCompBonus, ok(hd.complaintBonus)]]),
     (hd.callbacksLate || []).length ? note(hd.callbacksLate.join(', '), 'bad') : null));
 }
+
+/* owner 9 Dec 2026: job sheet by e-mail, no pickup PIN, delivered with an earlier date */
+Object.assign(T, {
+  jbEmail: 'Customer e-mail', jbEmailHint: 'The job sheet is e-mailed to the customer as soon as the job is saved.',
+  jbMailed: 'Job sheet e-mailed to the customer.', jbMailedTo: 'Job sheet e-mailed to {email}.', jbMailNot: 'The job sheet was NOT e-mailed ({why}). Use "E-mail job sheet" on the job card.',
+  jbMailBtn: 'E-mail job sheet', jbMailSend: 'Send', jbNoEmail: 'No customer e-mail saved yet. Use "E-mail job sheet" to add it and send the job sheet.',
+  jbCollectorHint: 'Leave blank if the customer collected it.',
+  jbPastBtn: 'Mark delivered (earlier date)', jbPastTitle: 'Mark {id} as delivered', jbPastIntro: 'For a laptop that already went back to the customer. Choose the day it went; the money is counted on that day in all reports.',
+  jbPastDate: 'Delivered on', jbPastAmount: 'Final amount (total bill)', jbPastPay: 'Balance paid by (if anything was paid at delivery)', jbPastBill: 'Bill no. (blank = job number)', jbPastDone: 'Marked as delivered.'
+});
