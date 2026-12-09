@@ -151,7 +151,7 @@ function deliverBox(j) {
     { k: 'splitCARD', l: fmt(T.seSplit, { mode: lbl('PAY', 'CARD') }), t: 'money', show: v => v.payMode === 'MIXED' }, { k: 'splitBANK', l: fmt(T.seSplit, { mode: lbl('PAY', 'BANK') }), t: 'money', show: v => v.payMode === 'MIXED' },
     adv5 > 0 ? { k: 'advanceRefund', l: fmt(T.jbAdvRefund, { advance: money(adv5) }), t: 'money', req: true, min: 0, show: v => over5(v) > 0 } : null, adv5 > 0 ? { k: 'advanceRefundMode', l: T.jbAdvRefundMode, t: 'sel', req: true, placeholder: true, o: payOpts1, show: v => over5(v) > 0 } : null,
     { k: 'collName', l: T.jbCollector, max: 60, req: false, hint: T.jbCollectorHint }, { k: 'collMobile', l: T.jbCollectorMobile, t: 'mobile' }, { k: 'oldPartsReturned', l: T.jbOldParts, t: 'sel', req: true, placeholder: true, o: opts('OLD_PARTS') },
-    { k: 'itemsReturned', l: T.jbItemsReturned, t: 'check', req: true }, mgr ? { k: 'noScanReason', l: T.jbNoScanReason, max: 200, wide: true } : null, mgr ? { k: 'partsNotSeenReason', l: T.jbPartsNotSeen, max: 200, wide: true } : null, { k: 'pin', l: T.yourPin, t: 'pin', req: true }].filter(Boolean));
+    { k: 'itemsReturned', l: T.jbItemsReturned, t: 'check', req: true }, mgr ? { k: 'noScanReason', l: T.jbNoScanReason, max: 200, wide: true } : null, mgr ? { k: 'partsNotSeenReason', l: T.jbPartsNotSeen, max: 200, wide: true } : null, { k: 'pin', l: T.yourPin, t: 'pin', req: true, noFp: !isMgr() }].filter(Boolean));
   const err = h('div', { class: 'errbox', role: 'alert', hidden: true });
   const U = unsureGuard(err, () => [F.el]); /* R37B-01: the delivery boxes are locked after an unsure answer; the button sends the same delivery again */
   const b = btn(T.jbDeliverBtn, async () => {

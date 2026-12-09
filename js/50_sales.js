@@ -94,7 +94,7 @@ VIEWS.sell = {
       mgr ? { k: 'amountReceived', l: T.seReceived, t: 'money', hint: T.seReceivedHint } : null, mgr ? { k: 'dueDate', l: T.seDueDate, t: 'date', show: v => v.amountReceived != null && v.amountReceived !== '' } : null,
       { k: 'kit', l: T.seKit, t: 'multi', o: () => (L().kit || []).map(k => (typeof k === 'object' ? { v: k.itemId, t: k.item || accName(k.itemId) } : { v: k, t: accName(k) })), dflt: (L().kit || []).map(k => (typeof k === 'object' ? k.itemId : k)) },
       { k: 'exchange', l: T.seExchange, t: 'check' }, { k: 'exCustomer', l: T.seExCustomer, max: 60, show: v => v.exchange === 'Y', hint: T.seExNote }, has('exchange.value') ? { k: 'exValue', l: T.seExValue, t: 'money', min: 1, show: v => v.exchange === 'Y', hint: T.seExValueHint } : null, { k: 'pickupLater', l: T.sePickup, t: 'check' },
-      { k: 'replacementFor', l: T.seReplFor, t: 'code', sticker: 'GJ', cam: false }, mgr ? { k: 'overrideReason', l: T.seOverride, max: 200, wide: true } : null, { k: 'pin', l: T.yourPin, t: 'pin', req: true }].filter(Boolean), preInit);
+      { k: 'replacementFor', l: T.seReplFor, t: 'code', sticker: 'GJ', cam: false }, mgr ? { k: 'overrideReason', l: T.seOverride, max: 200, wide: true } : null, { k: 'pin', l: T.yourPin, t: 'pin', req: true, noFp: !isMgr() }].filter(Boolean), preInit);
     F.el.addEventListener('input', () => { S.dirty = true; });
     /* R37B-04: "Sale date" was filled once, when the screen was drawn - a Sell screen left open overnight (the lock keeps the screen) booked
        the next morning's sale on yesterday. dateDay = the day on which the box was last set (by the screen or by the person). When the

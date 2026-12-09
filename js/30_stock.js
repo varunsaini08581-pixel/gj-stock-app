@@ -12,6 +12,8 @@ Object.assign(T, {
   outsideBox: 'Outside the shop: {reason} — {partner}. Sent by {by}. Due back {due}.', outsideLate: 'Overdue', reserveBox: 'Reserved for {customer} until {till} ({id}).',
   reqBox: 'Sale requested for {customer} at the agreed price of {price}, kept until {till} ({id}).', transitPendrive: 'The receiver accepts it with the GJ Pendrive (Accept handover).', /* R46A-02, R46A-07 */
   pickupBox: 'Sold — awaiting pickup by the customer.', partsFitted: 'Parts fitted / pulled', lastMoves: 'Last movements', openApprovals: 'Requests waiting for approval', saleBlock: 'Sale',
+  bQuickOk: 'Accept — all OK', bQuickProblem: 'Accept — problem', hqDone: 'Handover accepted.', hqTitle: 'Accept {id} — problem', hqIntro: 'The laptop is accepted; the problem is recorded and the manager is told at once.', hqItem: 'What is wrong', hqNote: 'Describe the problem',
+  transitQuick: 'The receiver can accept it in the GJ App (it was scanned with the pendrive when it was sent).', /* round 109 */
   bStatus: 'Change status', bHandTo: 'Hand over to {to} (no scan)', bAccept: 'Accept handover (no scan)', bCancelHand: 'Cancel handover', bOutside: 'Send outside (no scan)', bOutReturn: 'Return from outside (no scan)',
   bReserve: 'Reserve', bReserveCancel: 'Cancel reservation', bSell: 'Sell', bSaleRequest: 'Request sale', bEdit: 'Edit', bRate: 'Change rate', bSerial: 'Correct serial number', bUnscannable: 'Mark as cannot be scanned',
   bUnseal: 'Remove seal', bWriteOff: 'Write off (बट्टे खाते)', bRebind: 'Motherboard replaced (rebind)', bReassign: 'Move to another PO line', bHistory: 'History', bStickerMissing: 'Sticker missing',
@@ -77,7 +79,7 @@ function drawLaptop(box, r, m) {
   const head = h('div', { class: 'chips' }, pill('STATE', it.state), it.state === 'ACTIVE' || it.state === 'PENDING' ? pill('STATUS', it.status) : null, pill('LOCATION', it.location, 'plain'), it.verified === 'N' ? pill('VERIFIED', 'N') : null);
   (it.flags || []).forEach(f => head.appendChild(pill('FLAG', f, f === 'MISSING' || f === 'UNFIT' ? 'bad' : 'warn')));
   box.appendChild(head);
-  if (it.transit) box.appendChild(note(fmt(T.transitBox, { by: userName(it.transit.by), to: lbl('SECTION', it.transit.to), at: fmtDT(it.transit.at) }) + (unscannable(it) ? '' : ' ' + T.transitPendrive), 'warn')); /* R46A-07: a laptop that scans is accepted with the pendrive - said where the to-do leads */
+  if (it.transit) box.appendChild(note(fmt(T.transitBox, { by: userName(it.transit.by), to: lbl('SECTION', it.transit.to), at: fmtDT(it.transit.at) }) + (unscannable(it) ? '' : ' ' + (yes(it.transit.quick) ? T.transitQuick : T.transitPendrive)), 'warn')); /* R46A-07: a laptop that scans is accepted with the pendrive - said where the to-do leads */
   if (it.outside) box.appendChild(note([fmt(T.outsideBox, { reason: lbl('OUT_REASON', it.outside.reason), partner: it.outside.partner || T.notSet, by: userName(it.outside.by), due: fmtDT(it.outside.dueAt) }), it.outside.late === 'Y' || it.outside.late === true ? h('b', { text: ' ' + T.outsideLate }) : null], it.outside.late === 'Y' || it.outside.late === true ? 'bad' : 'warn'));
   if (it.reserve) box.appendChild(note(it.reserve.kind === 'SALE_REQUEST' && Number(it.reserve.price) > 0 ? fmt(T.reqBox, { customer: it.reserve.customer, price: money(it.reserve.price), till: fmtDate(it.reserve.expiresAt), id: it.reserve.id }) : fmt(T.reserveBox, { customer: it.reserve.customer, till: fmtDate(it.reserve.expiresAt), id: it.reserve.id }), 'warn')); /* R46A-02 */
   if ((it.flags || []).indexOf('AWAITING_PICKUP') >= 0 || (it.flags || []).indexOf('PICKUP_PENDING') >= 0) box.appendChild(note(T.pickupBox, 'warn'));
@@ -103,6 +105,9 @@ function drawLaptop(box, r, m) {
   if (has('handover') && active) {
     if (it.transit) {
       const sender = (it.transit.byId || it.transit.by) === S.me.userId;
+      const canTake = !sender && (isMgr() || S.me.section === it.transit.to);
+      /* round 109 (owner 9 Dec): two taps when the sender scanned it with the pendrive when sending, less than 2 hours ago */
+      if (canTake && !unscannable(it) && yes(it.transit.quick)) { add(T.bQuickOk, e => runAction(e.currentTarget, 'handover.acceptQuick', { id: it.id }, { ok: T.hqDone }), ''); add(T.bQuickProblem, () => quickProblemDialog(it), 'sec'); }
       if (unscannable(it) && !sender && (isMgr() || S.me.section === it.transit.to)) add(T.bAccept, () => acceptDialog(it), '');
       else if (it.transit.to === 'REPAIR' && !sender && (isMgr() || S.me.section === 'REPAIR')) add(T.bAcceptDead, () => acceptDialog(it, true), 'sec'); /* owner 27 Nov: a laptop that does not power on */
       if (sender || isMgr()) add(T.bCancelHand, e => runAction(e.currentTarget, 'handover.cancel', { id: it.id }, { ok: T.hcDone }));
@@ -183,6 +188,12 @@ function statusDialog(it) {
   return m;
 }
 function sendDialog(it, to) { return actionDialog({ title: fmt(T.hsTitle, { to: lbl('SECTION', to), id: it.id }), action: 'handover.sendNoScan', fields: [{ k: 'text', l: T.hsText, t: 'area', max: 200 }], build: v => Object.assign({ id: it.id, to }, v), ok: T.hsDone }); }
+function quickProblemDialog(it) {
+  const ck = ['CHARGER', 'SCREEN', 'KEYBOARD', 'BODY'];
+  return actionDialog({ title: fmt(T.hqTitle, { id: it.id }), intro: T.hqIntro, action: 'handover.acceptQuick', submit: T.bAccept,
+    fields: [{ k: 'problem', l: T.hqItem, t: 'sel', req: true, placeholder: true, o: ck.map(c => ({ v: c, t: lbl('CHECK', c) })) }, { k: 'note', l: T.hqNote, t: 'area', req: true, max: 200, wide: true }],
+    build: v => ({ id: it.id, problem: v.problem, note: v.note }), ok: T.hqDone });
+}
 function acceptDialog(it, dead) {
   const ck = ['CHARGER', 'SCREEN', 'KEYBOARD', 'BODY'];
   return actionDialog({ title: fmt(T.haTitle, { id: it.id }), intro: dead ? T.haDeadIntro : T.haIntro, action: 'handover.acceptNoScan', submit: T.bAccept,

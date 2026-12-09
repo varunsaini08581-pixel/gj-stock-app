@@ -27,7 +27,7 @@ const HOME_MAIN_MGR = ['scan', 'stock', 'sell', 'sales', 'approvals', 'alerts', 
 const HOME_IN_VIEW = { exchanges: 1, reservations: 1, outside: 1, reports: 1 }; /* reached from Sell, Sales, Stock and Reports */
 const homeMain = () => (isMgr() ? HOME_MAIN_MGR : HOME_MAIN_STAFF);
 const homeMore = () => HOME_TILES.filter(t => homeMain().indexOf(t[0]) < 0 && !HOME_IN_VIEW[t[0]] && t[2]());
-const TODO_VIEW = { PARTS_COUNT_DUE: 'count', EXEMPT_SIGHT: 'stock', DAY_CLOSE: 'dayclose', ROTA_NOT_SET: 'rota', CYCLE_RESPONSIBLE_ABSENT: 'rota', TODO: '', SCAN_DUE: 'cycle', SPOT_CHECK: 'cycle', HANDOVER_ACCEPT: 'stock', COUNT_TURN: 'count', CYCLE_RESPONSIBLE: 'cycle', SLIPS_NOT_SENT: 'jobs', UNCONFIRMED_SALES: 'sales', APPROVALS: 'approvals', ALERTS: 'alerts', SALE_REQUESTS: 'reservations' };
+const TODO_VIEW = { PARTS_COUNT_DUE: 'count', EXEMPT_SIGHT: 'stock', DAY_CLOSE: 'dayclose', ROTA_NOT_SET: 'rota', CYCLE_RESPONSIBLE_ABSENT: 'rota', TODO: '', SCAN_DUE: 'cycle', SPOT_CHECK: 'cycle', HANDOVER_ACCEPT: 'stock', COUNT_TURN: 'count', CYCLE_RESPONSIBLE: 'cycle', SLIPS_NOT_SENT: 'jobs', UNCONFIRMED_SALES: 'sales', APPROVALS: 'approvals', REVIEW_AUTO: 'approvals', ALERTS: 'alerts', SALE_REQUESTS: 'reservations' };
 const TILE_BADGE = { approvals: 'approvals', alerts: 'alerts', sales: 'unconfirmed', jobs: 'slips', stock: 'handovers', reservations: 'saleRequests' };
 function fmtDue(s) { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(s || '')); if (!m) return s || T.notSet; const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + m[3] + ' ' + MONTHS[Number(m[2]) - 1] + ', ' + m[4] + ':' + m[5]; }
 function cycleLine(c) {
@@ -61,7 +61,7 @@ VIEWS.home = {
           h('div', { class: 'btns' }, btn(T.tCycle, () => go('cycle'), 'sec'), has('sheet.submit') ? btn(T.submitSheet, () => submitSheetDialog(), '', { id: 'homeSubmitSheet' }) : null)));
       }
       const items = (r.todo || []).filter(t => t && (t.code || t.kind)).map(t => Object.assign({ kind: t.code || t.kind }, t));   /* server: todo[].code */
-      if (items.length) { const ul = h('ul', { class: 'todo' }); items.forEach(t => ul.appendChild(h('li', { dataset: { todo: t.kind } }, h('span', { text: t.text || fmt(lbl('TODO', t.kind), Object.assign({}, t, { n: t.n == null ? '' : t.n, sectionText: t.section ? lbl('SECTION', t.section) : '' })) }), TODO_VIEW[t.kind] ? btn(T.open, () => go(TODO_VIEW[t.kind], t.kind === 'HANDOVER_ACCEPT' ? 'transit' : ''), 'sec sm') : null))); card.appendChild(ul); }
+      if (items.length) { const ul = h('ul', { class: 'todo' }); items.forEach(t => ul.appendChild(h('li', { dataset: { todo: t.kind } }, h('span', { text: t.text || fmt(lbl('TODO', t.kind), Object.assign({}, t, { n: t.n == null ? '' : t.n, sectionText: t.section ? lbl('SECTION', t.section) : '' })) }), TODO_VIEW[t.kind] ? btn(T.open, () => go(TODO_VIEW[t.kind], t.kind === 'HANDOVER_ACCEPT' ? 'transit' : (t.kind === 'REVIEW_AUTO' ? 'review' : '')), 'sec sm') : null))); card.appendChild(ul); }
       else if (!(r.cycle && r.cycle.id)) card.appendChild(h('p', { class: 'empty', text: T.todoNone }));
       box.appendChild(card);
       /* owner 26 Nov: quick fixes - the technician takes / finishes them here, the salesperson sees his own */

@@ -1,15 +1,15 @@
-/* GJ App - Fingerprint (owner 27 Nov): the owner and the manager can use the phone's fingerprint instead of typing the PIN - to sign in, to
+/* GJ App - Fingerprint (owner 27 Nov; every person since round 109, on his own phone): the owner and the manager can use the phone's fingerprint instead of typing the PIN - to sign in, to
    open the idle lock and in every "Your PIN" box - so the staff around them never see the PIN typed. It is a passkey of the GJ App: the phone
    keeps its key behind its own fingerprint / screen lock, the server checks every use. The PIN always keeps working. */
 'use strict';
 Object.assign(T, {
   tFp: 'Fingerprint sign-in', fpTitle: 'Fingerprint sign-in',
-  fpIntro: 'Use this phone\'s fingerprint instead of typing your PIN: to sign in, to open the lock and in every "Your PIN" box. Your PIN keeps working as well.',
+  fpIntro: 'Use this phone\'s fingerprint instead of typing your PIN: to sign in, to open the lock and in the "Your PIN" boxes. Your PIN keeps working as well. Staff still type the PIN for money entries (sale, delivery with payment).',
   fpOnHere: 'Fingerprint sign-in is ON on this device.', fpOffHere: 'Fingerprint sign-in is OFF on this device.',
   fpTurnOn: 'Turn on fingerprint', fpTurnOff: 'Turn off fingerprint', fpPinToTurnOn: 'Type your PIN once to turn on the fingerprint on this device.',
   fpTurnedOn: 'Fingerprint sign-in is on. Next time, tap "Sign in with fingerprint".', fpTurnedOff: 'Fingerprint sign-in is off on this device.',
   fpNoDevice: 'This phone or browser has no fingerprint / screen lock that the GJ App can use. Set a fingerprint in the phone\'s settings and open the GJ App in Chrome.',
-  fpOnlyMgr: 'Fingerprint sign-in is for the owner and the manager.',
+  fpOnlyMgr: 'Fingerprint sign-in is not available for this account.',
   fpShared: 'This is a shared shop device, so fingerprint sign-in cannot be turned on here (the device\'s own screen lock would count as you). Turn it on on your own phone. To make this device yours alone, the owner sets Devices → Allowed users to only you.',
   fpSignIn: 'Sign in with fingerprint', fpSignInAs: 'Sign in with fingerprint — {name}', fpUnlock: 'Unlock with fingerprint', fpUse: 'Use fingerprint',
   fpUsed: 'Fingerprint confirmed', fpCancelled: 'Fingerprint was cancelled. Try again, or type your PIN.', fpFailed: 'The fingerprint did not work. Try again, or type your PIN.',
@@ -25,7 +25,7 @@ const PK = (() => {
   function keep(o) { try { if (o) localStorage.setItem(KEY, JSON.stringify(o)); else localStorage.removeItem(KEY); } catch (e) { /* private mode */ } }
   const supported = () => !!(window.PublicKeyCredential && navigator.credentials && typeof navigator.credentials.get === 'function' && window.isSecureContext);
   async function platformOk() { try { return supported() && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(); } catch (e) { return false; } }
-  const roleOk = me => !!me && (me.role === 'ADMIN' || me.role === 'MANAGER');
+  const roleOk = me => !!me && !!me.role; /* round 109: every person, on his own phone (the server checks "own device"); staff type the PIN for money entries */
   /* the fingerprint of the person signed in, on this device */
   const mine = () => { const l = local(); return l && S.me && l.userId === S.me.userId && roleOk(S.me) && supported() ? l : null; };
   async function challenge() {

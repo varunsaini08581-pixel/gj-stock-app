@@ -20,6 +20,24 @@ function recCode(group, v, k) {
   return g ? C[g][s] : humanCode(s);
 }
 /* round 32: approving a device asks who may sign in on it - an explicit choice, never "all staff" because a box was left empty */
+/* round 109 (owner 9 Dec): routine entries approved automatically wait here for the owner's look */
+Object.assign(T, { rvOpen: 'Review automatic approvals', rvTitle: 'Approved automatically — your review ({n})', rvIntro: 'These entries were approved at once so the work did not wait. Check each one: type the purchase rate where it is missing, then "All OK". "Undo" puts the entry back to waiting for your decision.',
+  rvEmpty: 'Nothing to review.', rvAllOk: 'All OK', rvUndo: 'Undo', rvUndone: 'Back to waiting for approval.', rvDone: '{n} reviewed.', rvRate: 'Purchase rate — {ref} {what}', rvNoRate: 'no purchase rate' });
+function reviewDialog() {
+  api('review.list', {}).then(r => {
+    if (!r.ok) { notify(r.msg, 'bad'); return; }
+    const rows = r.rows || [];
+    if (!rows.length) { notify(T.rvEmpty, 'ok'); return; }
+    let dlg = null;
+    const list = h('div', { id: 'rvList' }, h('p', { class: 'intro', text: T.rvIntro }), h('ul', { class: 'bulk-list' }, rows.map(x => h('li', { dataset: { id: x.id } },
+      h('span', { text: [lbl('APPR_TYPE', x.type), x.ref, x.what, userName(x.by), fmtDT(x.at), x.rateMissing ? T.rvNoRate : money(x.rate)].filter(Boolean).join(' · ') + ' ' }),
+      btn(T.rvUndo, async e => { const res = await runAction(e.currentTarget, 'review.undo', { id: x.id }, { ok: T.rvUndone }); if (res && res.ok) { if (dlg && dlg.close) dlg.close(); reviewDialog(); } }, 'sec sm')))));
+    dlg = actionDialog({ title: fmt(T.rvTitle, { n: rows.length }), intro: list, action: 'review.done', submit: T.rvAllOk, wide: true,
+      fields: rows.filter(x => x.rateMissing).map(x => ({ k: 'rate_' + x.id, l: fmt(T.rvRate, { ref: x.ref, what: x.what || '' }), t: 'money' })),
+      build: v => { const rates = {}; rows.forEach(x => { if (v['rate_' + x.id]) rates[x.id] = v['rate_' + x.id]; }); return { ids: rows.map(x => x.id), rates }; },
+      ok: res => fmt(T.rvDone, { n: res.done || 0 }) });
+  });
+}
 Object.assign(T, { apAllowScope: 'Who may sign in on this device', apAllowAll: 'All staff', apAllowList: 'Only the people ticked below',
   apAllowNoList: 'The staff list could not be loaded, so nobody can be ticked. Reload the page, or choose "All staff" if that is what you want.' });
 Object.assign(T, {
@@ -122,7 +140,7 @@ VIEWS.approvals = {
       } finally { delete b.dataset.busy; b.disabled = false; }
       notify(fmt(T.apSelPartDone, { n: ids.length }), ids.length ? 'ok' : 'warn');
     }, 'sec', { id: 'apSelPart' });
-    viewHead(root, T.apTitle, [allOld, allPart, bulk]);
+    viewHead(root, T.apTitle, [allOld, allPart, bulk].concat(role() === 'ADMIN' ? [btn(T.rvOpen, () => reviewDialog(), 'sec', { id: 'apReview' })] : []));
     const lv = listView(root, { action: 'approvals.list', name: 'Approvals', title: T.apTitle, empty: T.apEmpty, search: false, onRow: r => openApproval(r.id),
       filters: [{ k: 'status', l: T.apStatus, t: 'sel', req: true, o: opts('APPR_STATUS'), dflt: 'PENDING' }, { k: 'type', l: T.apType, t: 'sel', o: opts('APPR_TYPE'), ph: T.all }],
       cols: [{ k: 'sel', l: T.apSelect, act: true, noCsv: true, el: r => (r.status && r.status !== 'PENDING' ? null : (bulkOk(r) ? h('label', { class: 'tick' }, h('input', { type: 'checkbox', 'aria-label': T.apSelect + ' ' + r.id, checked: !!picked[r.id], dataset: { pick: r.id } })) : (yes(r.hasDown) ? h('span', { class: 'pill bad', title: T.apDownHint, text: T.apDown }) : null))) },
@@ -132,7 +150,7 @@ VIEWS.approvals = {
     root.addEventListener('change', e => { const c = e.target.closest('input[data-pick]'); if (c) picked[c.dataset.pick] = c.checked; });
     if (lv.filters) lv.filters.el.addEventListener('change', clearPicked); /* R37B-08: another filter = another list; ticks that leave the screen are dropped */
     S.refresh = () => { Object.keys(picked).forEach(k => delete picked[k]); return lv.reload(); };
-    if (arg) openApproval(arg);
+    if (arg === 'review') reviewDialog(); else if (arg) openApproval(arg);
   }
 };
 function openApproval(id) {
