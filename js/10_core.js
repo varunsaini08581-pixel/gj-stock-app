@@ -219,3 +219,9 @@ const isMgrEff = () => isMgr() || !!(S.me && S.me.acting);
 function L() { return S.lists || { brands: [], ramGb: [], storage: [], partTypes: [], specs: {}, problems: [], outsideReasons: [], custWarrantyDays: [], kit: [], accItems: [], users: [], partners: [], dealers: [], config: {} }; }
 const userName = id => { const u = (L().users || []).find(x => x.userId === id); return u ? u.name : (id || ''); };
 const userOpts = filter => (L().users || []).filter(u => !filter || filter(u)).map(u => ({ v: u.userId, t: u.name + ' (' + lbl('ROLE', u.role) + ')' }));
+/* owner 9 Dec: salesperson list + every pair of sales staff ("Neha + Vikas") for a laptop two people sold together */
+const spOpts = () => { const one = userOpts(u => u.role !== 'REPAIR'), ss = (L().users || []).filter(u => u.role === 'SALES'), pairs = [];
+  for (let i = 0; i < ss.length; i++) for (let j = i + 1; j < ss.length; j++) pairs.push({ v: ss[i].userId + '+' + ss[j].userId, t: ss[i].name + ' + ' + ss[j].name + ' (sold together)' });
+  return one.concat(pairs); };
+const spJoin = (a, b) => (b ? a + '+' + b : (a || ''));
+const spSplit = v => { const x = String(v || '').split('+'); return { salespersonId: x[0] || '', coSalespersonId: x[1] || '' }; };

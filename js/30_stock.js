@@ -140,6 +140,8 @@ function drawLaptop(box, r, m) {
   if (has('stock.reinstate') && it.state === 'WRITTEN_OFF') add(T.bReinstate, () => actionDialog({ title: fmt(T.riTitle, { id: it.id }), intro: T.riIntro, action: 'stock.reinstate', fields: [{ k: 'reason', l: T.fReason, t: 'area', req: true, max: 200 }], build: v => ({ id: it.id, reason: v.reason }), ok: r => (r.approvalId ? T.sentForApproval : T.riDone) }));
   add(T.bHistory, () => historyDialog(it.id));
   add(T.bStickerMissing, () => stickerMissingDialog(it.id));
+  /* owner 9 Dec: fit / pull a part straight from the laptop card (sales: laptops of the Sales section) */
+  if (has('parts') && active && inShop && (mine || it.location === 'SALES' || has('approve'))) { add(T.jbFit, () => fitPartDialog(it.id)); add(T.jbPull, () => pullPartDialog(it.id)); }
   box.appendChild(A);
   if (active && !unscannable(it) && (has('handover') || has('outside'))) box.appendChild(h('p', { class: 'hint pendrive-hint', text: T.handPendrive }));
   if ((r.approvals || []).length) { box.appendChild(h('h3', { text: T.openApprovals })); box.appendChild(simpleTable([{ k: 'id', l: T.cRef, main: true }, { k: 'type', l: T.cType, fmt: v => lbl('APPR_TYPE', v) }, { k: 'by', l: T.cBy, fmt: userName }, { k: 'at', l: T.cAt, fmt: fmtDT }], r.approvals, has('approve') ? { onRow: a => { closeAllModals(); go('approvals', a.id); } } : {})); }
