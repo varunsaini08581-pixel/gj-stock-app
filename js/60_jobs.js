@@ -89,7 +89,7 @@ function drawJob(box, j, m) {
     fields: [{ k: 'deliveredOn', l: T.jbPastDate, t: 'date', req: true, maxToday: true }, { k: 'finalAmount', l: T.jbPastAmount, t: 'money', req: true, min: 0 }, { k: 'payMode', l: T.jbPastPay, t: 'sel', placeholder: true, o: payOpts1 },
       { k: 'billNo', l: T.jbPastBill, max: 40 }, { k: 'collectedBy', l: T.jbCollector, max: 60, hint: T.jbCollectorHint }, { k: 'note', l: T.jbNote, max: 200, wide: true }],
     build: v => Object.assign({ id: j.id }, v), ok: () => T.jbPastDone, after: () => refresh() }), 'sec', { id: 'jobPast' }));
-  box.appendChild(A);
+  box.appendChild(splitActions(A, [T.jbEdit, T.jbReminder, T.jbSetTech]));
   /* slips: only for roles that may see the pickup PIN */
   if (has('job.pin') && (open || awaiting(j))) {
     const slip = async (b, kind) => { b.disabled = true; const r = await api('job.slip', { id: j.id, kind }); b.disabled = false; if (!r.ok) { notify(r.msg, 'bad'); return; }
@@ -179,12 +179,12 @@ function jobEditDialog(j) {
 }
 function jobNoScanDialog(sticker) {
   return actionDialog({ title: T.jnTitle, intro: T.jnIntro, wide: true, action: 'job.createNoScan', init: { sticker },
-    fields: [{ k: 'sticker', l: T.jnSticker, t: 'code', sticker: 'RJ', req: true }, { k: 'reason', l: T.jnReason, t: 'sel', req: true, o: opts('SCAN_MODE', ['NO_POWER', 'NO_OS', 'LOCKED', 'UNSUPPORTED']) }, { k: 'customer', l: T.fCustomer, req: true, max: 60 }, { k: 'mobile', l: T.fMobile, t: 'mobile', req: true },
-      { k: 'whatsapp', l: T.jbWhatsapp, t: 'check', dflt: 'Y' }, { k: 'type', l: T.jnType, t: 'sel', req: true, o: opts('JOB_TYPE', ['IN_SHOP', 'ONSITE']), dflt: 'IN_SHOP' }, { k: 'brand', l: T.fBrand, t: 'sel', req: true, o: () => L().brands || [] }, { k: 'model', l: T.fModelOnly, max: 60 },
+    fields: [{ t: 'sec', l: T.secJob }, { k: 'sticker', l: T.jnSticker, t: 'code', sticker: 'RJ', req: true }, { k: 'reason', l: T.jnReason, t: 'sel', req: true, o: opts('SCAN_MODE', ['NO_POWER', 'NO_OS', 'LOCKED', 'UNSUPPORTED']) }, { t: 'sec', l: T.secCustomer }, { k: 'customer', l: T.fCustomer, req: true, max: 60 }, { k: 'mobile', l: T.fMobile, t: 'mobile', req: true },
+      { k: 'whatsapp', l: T.jbWhatsapp, t: 'check', dflt: 'Y' }, { k: 'type', l: T.jnType, t: 'sel', req: true, o: opts('JOB_TYPE', ['IN_SHOP', 'ONSITE']), dflt: 'IN_SHOP' }, { t: 'sec', l: T.secLaptop }, { k: 'brand', l: T.fBrand, t: 'sel', req: true, o: () => L().brands || [] }, { k: 'model', l: T.fModelOnly, max: 60 },
       { k: 'serial', l: T.jnSerial, t: 'code', cam: false, max: 40, noSticker: true }, { k: 'ramSerials', l: T.jnRam, max: 200 }, { k: 'diskSerials', l: T.jnDisk, max: 200 },
       { k: 'problemCode', l: T.jbProblem, t: 'sel', req: true, o: () => ((L().problems || []).length ? L().problems.map(c => ({ v: c, t: lbl('PROBLEM', c) })) : opts('PROBLEM')) }, { k: 'problem', l: T.jbProblemText, t: 'area', req: true, max: 200 },
-      { k: 'receivedWith', l: T.jbReceivedWith, t: 'multi', o: opts('RECEIVED_WITH') }, { k: 'receivedOther', l: T.jbReceivedOther, max: 120, req: true, show: v => (v.receivedWith || []).indexOf('OTHER') >= 0 }].concat(intakeFields(true), [{ k: 'condition', l: T.jbCondOther, max: 200, wide: true },
-      { k: 'estimate', l: T.jbEstimate, t: 'money' }, { k: 'advance', l: T.jbAdvance, t: 'money' }, { k: 'advanceMode', l: T.jbAdvMode, t: 'sel', req: true, o: payOpts1, show: v => Number(v.advance) > 0 }, { k: 'promisedDate', l: T.jbPromised, t: 'date' },
+      { t: 'sec', l: T.secCondition }, { k: 'receivedWith', l: T.jbReceivedWith, t: 'multi', o: opts('RECEIVED_WITH') }, { k: 'receivedOther', l: T.jbReceivedOther, max: 120, req: true, show: v => (v.receivedWith || []).indexOf('OTHER') >= 0 }].concat(intakeFields(true), [{ k: 'condition', l: T.jbCondOther, max: 200, wide: true },
+      { t: 'sec', l: T.secPayment }, { k: 'estimate', l: T.jbEstimate, t: 'money' }, { k: 'advance', l: T.jbAdvance, t: 'money' }, { k: 'advanceMode', l: T.jbAdvMode, t: 'sel', req: true, o: payOpts1, show: v => Number(v.advance) > 0 }, { k: 'promisedDate', l: T.jbPromised, t: 'date' },
       { k: 'devicePassword', l: T.jbPassword, max: 60 }, { k: 'techId', l: T.jnTech, t: 'sel', req: true, placeholder: true, ph: T.jnTechPh, o: techOpts }, { k: 'comebackOf', l: T.jnComeback, t: 'code', sticker: 'RJ', cam: false }]),
     build: v => { const d = Object.assign({}, v); const sp = s => String(s || '').split(/[\s,;]+/).map(x => x.trim().toUpperCase()).filter(Boolean); if (v.ramSerials || v.diskSerials) d.typedSerials = { ram: sp(v.ramSerials), disk: sp(v.diskSerials) }; delete d.ramSerials; delete d.diskSerials; d.receivedWith = v.receivedWith || []; intakeSplit(d); if (!(d.intake.body || []).length && !d.condition) { notify(T.jbCondNeed, 'bad'); return null; } return d; },
     ok: r => fmt(T.jnCreated, { id: r.jobId }) + (r.approvalId ? ' ' + T.sentForApproval : '') + ' ' + (r.mailed === 'Y' ? T.jbMailed : fmt(T.jbMailNot, { why: r.mailWhy || '' })), after: r => openJob(r.jobId) });

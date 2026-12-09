@@ -86,15 +86,15 @@ VIEWS.sell = {
       drawTotal();
     }
     scan.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) addItem(scan.value); } });
-    const F = mkForm([{ k: 'billNo', l: T.seBill, max: 40, show: v => v.billPending !== 'Y' }, { k: 'billPending', l: T.seBillPending, t: 'check' }, { k: 'saleDate', l: T.seDate, t: 'date', req: true, maxToday: true, dflt: todayISO(), ro: !mgr },
-      { k: 'customer', l: T.fCustomer, req: true, max: 60 }, { k: 'mobile', l: T.fMobile, t: 'mobile', req: true }, { k: 'warrantyDays', l: T.seWarranty, t: 'sel', req: true, placeholder: true, o: custWarrantyOpts },
-      { k: 'salespersonId', l: T.fSalesperson, t: 'sel', req: true, o: spOpts, dflt: S.me.userId }, { k: 'payMode', l: T.sePay, t: 'sel', req: true, placeholder: true, o: payOpts },
+    const F = mkForm([{ t: 'sec', l: T.secBill }, { k: 'billNo', l: T.seBill, max: 40, show: v => v.billPending !== 'Y' }, { k: 'billPending', l: T.seBillPending, t: 'check' }, { k: 'saleDate', l: T.seDate, t: 'date', req: true, maxToday: true, dflt: todayISO(), ro: !mgr },
+      { t: 'sec', l: T.secCustomer }, { k: 'customer', l: T.fCustomer, req: true, max: 60 }, { k: 'mobile', l: T.fMobile, t: 'mobile', req: true }, { k: 'warrantyDays', l: T.seWarranty, t: 'sel', req: true, placeholder: true, o: custWarrantyOpts },
+      { k: 'salespersonId', l: T.fSalesperson, t: 'sel', req: true, o: spOpts, dflt: S.me.userId }, { t: 'sec', l: T.secPayment }, { k: 'payMode', l: T.sePay, t: 'sel', req: true, placeholder: true, o: payOpts },
       { k: 'splitCASH', l: fmt(T.seSplit, { mode: lbl('PAY', 'CASH') }), t: 'money', show: v => v.payMode === 'MIXED' }, { k: 'splitUPI', l: fmt(T.seSplit, { mode: lbl('PAY', 'UPI') }), t: 'money', show: v => v.payMode === 'MIXED' },
       { k: 'splitCARD', l: fmt(T.seSplit, { mode: lbl('PAY', 'CARD') }), t: 'money', show: v => v.payMode === 'MIXED' }, { k: 'splitBANK', l: fmt(T.seSplit, { mode: lbl('PAY', 'BANK') }), t: 'money', show: v => v.payMode === 'MIXED' },
       mgr ? { k: 'amountReceived', l: T.seReceived, t: 'money', hint: T.seReceivedHint } : null, mgr ? { k: 'dueDate', l: T.seDueDate, t: 'date', show: v => v.amountReceived != null && v.amountReceived !== '' } : null,
-      { k: 'kit', l: T.seKit, t: 'multi', o: () => (L().kit || []).map(k => (typeof k === 'object' ? { v: k.itemId, t: k.item || accName(k.itemId) } : { v: k, t: accName(k) })), dflt: (L().kit || []).map(k => (typeof k === 'object' ? k.itemId : k)) },
+      { t: 'sec', l: T.secKit }, { k: 'kit', l: T.seKit, t: 'multi', o: () => (L().kit || []).map(k => (typeof k === 'object' ? { v: k.itemId, t: k.item || accName(k.itemId) } : { v: k, t: accName(k) })), dflt: (L().kit || []).map(k => (typeof k === 'object' ? k.itemId : k)) },
       { k: 'exchange', l: T.seExchange, t: 'check' }, { k: 'exCustomer', l: T.seExCustomer, max: 60, show: v => v.exchange === 'Y', hint: T.seExNote }, has('exchange.value') ? { k: 'exValue', l: T.seExValue, t: 'money', min: 1, show: v => v.exchange === 'Y', hint: T.seExValueHint } : null, { k: 'pickupLater', l: T.sePickup, t: 'check' },
-      { k: 'replacementFor', l: T.seReplFor, t: 'code', sticker: 'GJ', cam: false }, mgr ? { k: 'overrideReason', l: T.seOverride, max: 200, wide: true } : null, { k: 'pin', l: T.yourPin, t: 'pin', req: true, noFp: !isMgr() }].filter(Boolean), preInit);
+      { k: 'replacementFor', l: T.seReplFor, t: 'code', sticker: 'GJ', cam: false }, { t: 'sec', l: T.secConfirm }, mgr ? { k: 'overrideReason', l: T.seOverride, max: 200, wide: true } : null, { k: 'pin', l: T.yourPin, t: 'pin', req: true, noFp: !isMgr() }].filter(Boolean), preInit);
     F.el.addEventListener('input', () => { S.dirty = true; });
     /* R37B-04: "Sale date" was filled once, when the screen was drawn - a Sell screen left open overnight (the lock keeps the screen) booked
        the next morning's sale on yesterday. dateDay = the day on which the box was last set (by the screen or by the person). When the

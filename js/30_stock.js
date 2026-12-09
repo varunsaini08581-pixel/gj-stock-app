@@ -147,7 +147,7 @@ function drawLaptop(box, r, m) {
   add(T.bStickerMissing, () => stickerMissingDialog(it.id));
   /* owner 9 Dec: fit / pull a part straight from the laptop card (sales: laptops of the Sales section) */
   if (has('parts') && active && inShop && (mine || it.location === 'SALES' || has('approve'))) { add(T.jbFit, () => fitPartDialog(it.id)); add(T.jbPull, () => pullPartDialog(it.id)); }
-  box.appendChild(A);
+  box.appendChild(splitActions(A, [T.bQuickOk, T.bAccept, T.bAcceptDead, T.bSell, T.bReserve, T.bStatus, T.jbFit, T.bEdit]));
   if (active && !unscannable(it) && (has('handover') || has('outside'))) box.appendChild(h('p', { class: 'hint pendrive-hint', text: T.handPendrive }));
   if ((r.approvals || []).length) { box.appendChild(h('h3', { text: T.openApprovals })); box.appendChild(simpleTable([{ k: 'id', l: T.cRef, main: true }, { k: 'type', l: T.cType, fmt: v => lbl('APPR_TYPE', v) }, { k: 'by', l: T.cBy, fmt: userName }, { k: 'at', l: T.cAt, fmt: fmtDT }], r.approvals, has('approve') ? { onRow: a => { closeAllModals(); go('approvals', a.id); } } : {})); }
   box.appendChild(h('h3', { text: T.partsFitted }));
@@ -249,13 +249,13 @@ VIEWS.stock = {
     let lv;
     viewHead(root, T.slTitle, [has('outside') ? btn(T.tOutside, () => go('outside'), 'sec') : null, btn(T.slPrint8, async e => { const b8 = e.currentTarget; b8.disabled = true; const rows = await lv.allRows(); b8.disabled = false; printTable(rows.length < lv.total() ? T.slTitle + ' — ' + fmt(T.showing, { x: rows.length, y: lv.total() }) : T.slTitle, base.concat([{ k: 'scanCycleState', l: T.fScanStatus, v: r => lbl('CYCLE_STATE', r.scanCycleState) }]), rows); }, 'sec sm')]);
     lv = listView(root, { action: 'stock.list', name: 'Stock_list', title: T.slTitle, cols, searchPh: T.slSearch, empty: T.slEmpty, onRow: r => openLaptop(r.id),
-      filterInit: arg === 'transit' ? { flag: 'IN_TRANSIT' } : {},
+      filterInit: arg === 'transit' ? { flag: 'IN_TRANSIT' } : (arg === 'pending' ? { flag: 'PENDING' } : (/^loc-(SALES|REPAIR|OUTSIDE)$/.test(arg || '') ? { location: arg.slice(4) } : {})), /* GJ App 5 (U10): dashboard numbers open the matching list */
       filters: [{ k: 'state', l: T.fState, t: 'sel', o: opts('STATE'), ph: T.slStateDefault }, { k: 'status', l: T.fStatus, t: 'sel', o: opts('STATUS'), ph: T.all }, { k: 'location', l: T.fSection, t: 'sel', o: opts('LOCATION', ['SALES', 'REPAIR', 'OUTSIDE']), ph: T.all },
         { k: 'flag', l: T.slFlag, t: 'sel', o: opts('FLAG', ['IN_TRANSIT', 'UNVERIFIED', 'UNFIT', 'HW_PENDING', 'PENDING', 'NOT_SCANNED', 'MISSING', 'RESERVED', 'EXEMPT']), ph: T.all }, { k: 'brand', l: T.fBrand, t: 'sel', o: () => L().brands || [], ph: T.all },
         has('cost.view') ? { k: 'dealerId', l: T.fDealer, t: 'sel', o: () => dealerOpts(), ph: T.all } : null].filter(Boolean),
-      map: p => { if (p.flag) { p.flags = [p.flag]; delete p.flag; } return p; } });
+      map: p => { if (p.flag) { p.flags = [p.flag]; delete p.flag; } p.view = 'list'; return p; } }); /* GJ App 5: only the fields the columns show */
     S.refresh = lv.reload;
-    if (arg && arg !== 'transit') openLaptop(normCode(arg));
+    if (arg && arg !== 'transit' && arg !== 'pending' && !/^loc-/.test(arg)) openLaptop(normCode(arg));
   }
 };
 

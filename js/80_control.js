@@ -141,7 +141,18 @@ VIEWS.approvals = {
       notify(fmt(T.apSelPartDone, { n: ids.length }), ids.length ? 'ok' : 'warn');
     }, 'sec', { id: 'apSelPart' });
     viewHead(root, T.apTitle, [allOld, allPart, bulk].concat(role() === 'ADMIN' ? [btn(T.rvOpen, () => reviewDialog(), 'sec', { id: 'apReview' })] : []));
-    const lv = listView(root, { action: 'approvals.list', name: 'Approvals', title: T.apTitle, empty: T.apEmpty, search: false, onRow: r => openApproval(r.id),
+    /* GJ App 5 (U6): one-tap type chips above the list - they only set the existing "Type" filter (same request, same rules) */
+    const groups = h('div', { class: 'ap-groups', role: 'group', 'aria-label': T.apType }); root.appendChild(groups);
+    const drawGroups = r => {
+      clear(groups); const rows = (r && r.rows) || [], cur = lv && lv.filters ? (lv.filters.get().type || '') : '', all = rows.length >= (r && typeof r.total === 'number' ? r.total : rows.length);
+      const n = {}; rows.forEach(x => { n[x.type] = (n[x.type] || 0) + 1; });
+      const types = Object.keys(n); if (cur && types.indexOf(cur) < 0) types.unshift(cur);
+      if (!cur && types.length < 2) return;
+      const chip = (v, text, c) => { const b = h('button', { type: 'button', 'aria-pressed': String(cur === v), dataset: { type: v } }, text, c != null && all ? h('b', { text: String(c) }) : null); groups.appendChild(b); };
+      chip('', T.all); types.forEach(t => chip(t, lbl('APPR_TYPE', t), n[t]));
+    };
+    groups.addEventListener('click', e => { const b = e.target.closest('button[data-type]'); if (!b || !lv || !lv.filters) return; lv.filters.set('type', b.dataset.type); lv.filters.el.dispatchEvent(new Event('change', { bubbles: true })); });
+    const lv = listView(root, { action: 'approvals.list', name: 'Approvals', title: T.apTitle, empty: T.apEmpty, search: false, onRow: r => openApproval(r.id), onData: drawGroups,
       filters: [{ k: 'status', l: T.apStatus, t: 'sel', req: true, o: opts('APPR_STATUS'), dflt: 'PENDING' }, { k: 'type', l: T.apType, t: 'sel', o: opts('APPR_TYPE'), ph: T.all }],
       cols: [{ k: 'sel', l: T.apSelect, act: true, noCsv: true, el: r => (r.status && r.status !== 'PENDING' ? null : (bulkOk(r) ? h('label', { class: 'tick' }, h('input', { type: 'checkbox', 'aria-label': T.apSelect + ' ' + r.id, checked: !!picked[r.id], dataset: { pick: r.id } })) : (yes(r.hasDown) ? h('span', { class: 'pill bad', title: T.apDownHint, text: T.apDown }) : null))) },
         { k: 'id', l: T.apId, main: true }, { k: 'type', l: T.apType, main: true, v: r => lbl('APPR_TYPE', r.type) }, { k: 'ref', l: T.apRef }, { k: 'summary', l: T.apSummary }, { k: 'by', l: T.apBy, v: r => userName(r.by) }, { k: 'at', l: T.cAt, fmt: fmtDT },
@@ -295,7 +306,8 @@ VIEWS.dash = {
     S.refresh = load(root, 'dash.summary', {}, (r, box) => {
       const t = r.tiles || {}, keys = [['sales', T.dsSales], ['repair', T.dsRepair], ['home', "At the owner's home"], ['inTransit', T.dsTransit], ['outside', T.dsOutside], ['pending', T.dsPending], ['rejected', T.dsDealerReturn], ['awaitingPickup', T.dsPickup]];
       const st = h('div', { class: 'stat', id: 'dashTiles' }); let sum = 0;
-      keys.forEach(k => { const n = Number(t[k[0]]) || 0; sum += n; st.appendChild(h('div', null, h('b', { text: String(n) }), h('span', { text: k[1] }))); });
+      const DASH_GO = { sales: 'loc-SALES', repair: 'loc-REPAIR', outside: 'loc-OUTSIDE', inTransit: 'transit', pending: 'pending' }; /* GJ App 5 (U10): a number opens its list */
+      keys.forEach(k => { const n = Number(t[k[0]]) || 0; sum += n; const to = DASH_GO[k[0]]; st.appendChild(to ? h('button', { type: 'button', title: T.dsOpenList, onclick: () => go('stock', to) }, h('b', { text: String(n) }), h('span', { text: k[1] })) : h('div', null, h('b', { text: String(n) }), h('span', { text: k[1] }))); });
       append(box, [st, h('p', { class: 'dash-expected', id: 'dashExpected' }, h('b', { text: fmt(T.dsExpected, { n: r.expected != null ? r.expected : (t.total != null ? t.total : sum) }) }))]);
       const al = r.alerts || {}; const c = Object.assign({}, r.cycle || {}); if (c.done == null && Array.isArray(c.sections)) { c.done = c.sections.reduce((x, s) => x + (s.done || 0), 0); c.total = c.sections.reduce((x, s) => x + (s.total || 0), 0); c.responsible = c.responsible || null; }
       const cy = h('div', { class: 'card' }, h('h2', { text: T.dsCycle }));
@@ -311,4 +323,4 @@ VIEWS.dash = {
     });
   }
 };
-Object.assign(T, { rpExpected: 'Expected', dsCorr: 'Entries corrected at approval (last 30 days)', dsCorrHelp: 'Stock entries of each person that were approved, and how many of them the approver had to correct (a box the person had filled in wrongly). 3 or more is flagged.', dsCorrWho: 'Entered by', dsCorrEntries: 'Entries approved', dsCorrFixed: 'Corrected', dsCorrWhat: 'Boxes corrected', dsCorrFlag: 'many mistakes' });
+Object.assign(T, { dsOpenList: 'Open the list', rpExpected: 'Expected', dsCorr: 'Entries corrected at approval (last 30 days)', dsCorrHelp: 'Stock entries of each person that were approved, and how many of them the approver had to correct (a box the person had filled in wrongly). 3 or more is flagged.', dsCorrWho: 'Entered by', dsCorrEntries: 'Entries approved', dsCorrFixed: 'Corrected', dsCorrWhat: 'Boxes corrected', dsCorrFlag: 'many mistakes' });

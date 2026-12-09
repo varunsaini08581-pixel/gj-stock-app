@@ -39,20 +39,22 @@ function cycleLine(c) {
 VIEWS.home = {
   title: T.homeTitle,
   render(root) {
-    root.appendChild(h('h1', { class: 'welcome', text: fmt(T.welcome, { name: S.me.name }) }));
-    const banners = h('div'), todoBox = h('div'), tiles = h('div', { class: 'tiles' }), acts = h('div');
-    append(root, [banners, todoBox, h('h2', { text: T.appName }), tiles, acts]);
+    /* GJ App 5 (owner 9 Dec 2026): the role's daily actions first (icon tiles), then the to-do list; notices and the activity log below */
+    root.appendChild(h('div', { class: 'home-head' }, h('h1', { class: 'welcome', text: fmt(T.welcome, { name: S.me.name }) }), h('p', { class: 'home-sub', text: homeSubline() })));
+    const banners = h('div'), todoBox = h('div'), tiles = h('div', { class: 'tiles home-tiles' }), acts = h('div');
+    append(root, [h('div', { class: 'home-grid' }, h('div', { class: 'home-main' }, tiles, todoBox), h('div', { class: 'home-side' }, banners, acts))]);
     const badges = {};
-    const tile = (key, label, n) => h('button', { type: 'button', class: 'tile', dataset: { view: key } }, h('span', { text: label }), n ? h('span', { class: 'badge', text: String(n) }) : null);
+    const tile = (key, label, n, cls) => h('button', { type: 'button', class: 'tile' + (cls ? ' ' + cls : ''), dataset: { view: key } }, icon(TILE_ICON[key] || key), h('span', { class: 'tile-l', text: label }), n ? h('span', { class: 'badge', text: badgeText(n), 'aria-label': String(n) }) : null);
     const drawTiles = () => { clear(tiles); const main = homeMain();
-      HOME_TILES.filter(t => main.indexOf(t[0]) >= 0 && t[2]()).sort((a, b) => main.indexOf(a[0]) - main.indexOf(b[0])).forEach(t => tiles.appendChild(tile(t[0], t[0] === 'dash' ? T.tReports : T[t[1]], (Number(badges[TILE_BADGE[t[0]]]) || 0) + (t[0] === 'sales' ? Number(badges[TILE_BADGE.reservations]) || 0 : 0))));
+      HOME_TILES.filter(t => main.indexOf(t[0]) >= 0 && t[2]()).sort((a, b) => main.indexOf(a[0]) - main.indexOf(b[0])).forEach((t, i) => tiles.appendChild(tile(t[0], t[0] === 'dash' ? T.tReports : T[t[1]], (Number(badges[TILE_BADGE[t[0]]]) || 0) + (t[0] === 'sales' ? Number(badges[TILE_BADGE.reservations]) || 0 : 0), i < 4 ? 'prime' : '')));
       const more = homeMore(), mb = more.reduce((s, t) => s + (Number(badges[TILE_BADGE[t[0]]]) || 0), 0);
       if (more.length) tiles.appendChild(tile('more', T.tMore, mb)); };
     tiles.addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) go(b.dataset.view); });
     drawTiles();
     load(todoBox, 'home.summary', {}, (r, box) => {
       clear(banners); clear(acts); /* R89: the callback can run twice (remembered answer, then the new one) */
-      (r.banners || []).forEach(b => banners.appendChild(h('div', { class: 'note ' + (b.level === 'BAD' ? 'bad' : 'warn'), role: 'status', text: b.msg || lbl('BANNER', b.code) })));
+      if ((r.banners || []).length) { const nc = h('div', { class: 'card notices', id: 'homeNotices' }, h('h2', { class: 'card-title' }, icon('info'), h('span', { text: T.notices })));
+        r.banners.forEach(b => nc.appendChild(h('div', { class: 'note ' + (b.level === 'BAD' ? 'bad' : 'warn'), role: 'status', text: b.msg || lbl('BANNER', b.code) }))); banners.appendChild(nc); }
       Object.assign(badges, r.counts || {}); drawTiles();
       const card = h('div', { class: 'card' }, h('h2', { text: T.todo }));
       if (r.cycle && r.cycle.id) {
@@ -71,7 +73,7 @@ VIEWS.home = {
           h('div', { class: 'btns' }, [btn(T.qfOpen, () => openLaptop(q.stockId), 'sec')].concat(qfixButtons(q))))));
         box.appendChild(qc);
       }
-      const ac = h('div', { class: 'card' }, h('h2', { text: T.myActions }));
+      const ac = h('details', { class: 'card fold', id: 'homeActs' }, h('summary', { class: 'card-title', text: T.myActions }));
       ac.appendChild(simpleTable([{ k: 'at', l: T.cAt, v: a => a.at || a.time || '', fmt: fmtDT }, { k: 'text', l: T.cAction, v: a => a.text || humanAction(a.action) }, { k: 'ref', l: T.cRef, main: true }], r.myActions || [], { empty: T.myActionsNone }));
       acts.appendChild(ac);
     });
@@ -82,11 +84,13 @@ VIEWS.more = {
   render(root) {
     viewHead(root, T.tMore);
     const tiles = h('div', { class: 'tiles' }); root.appendChild(tiles);
-    homeMore().forEach(t => tiles.appendChild(h('button', { type: 'button', class: 'tile', dataset: { view: t[0] } }, h('span', { text: T[t[1]] }))));
+    homeMore().forEach(t => tiles.appendChild(h('button', { type: 'button', class: 'tile', dataset: { view: t[0] } }, icon(TILE_ICON[t[0]] || t[0]), h('span', { class: 'tile-l', text: T[t[1]] }))));
     tiles.addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) go(b.dataset.view); });
   }
 };
-Object.assign(T, { tMore: 'More', cAt: 'Date / time', cAction: 'Action', cRef: 'Reference', cBy: 'By' });
+const TILE_ICON = { dash: 'reports', daymoney: 'daymoney', dayclose: 'dayclose', fp: 'fp' };
+function homeSubline() { const d = new Date(); return [['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(), S.me ? lbl('ROLE', S.me.role) + (S.me.section ? ' · ' + lbl('SECTION', S.me.section) : '') : ''].filter(Boolean).join(' · '); }
+Object.assign(T, { notices: 'Notices', tMore: 'More', cAt: 'Date / time', cAction: 'Action', cRef: 'Reference', cBy: 'By' });
 
 VIEWS.scan = {
   title: T.scanTitle,

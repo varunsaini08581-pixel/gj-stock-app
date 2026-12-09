@@ -47,7 +47,7 @@ function renderRoute(keepScroll) {
   if (v.perm && !v.perm()) { root.appendChild(errorCard(T.noPerm)); root.appendChild(btn(T.home, () => go('home'), 'sec')); return; }
   try { v.render(root, r.arg); } catch (e) { console.error(e); root.appendChild(errorCard(T.errUnexpected)); }
   if (!keepScroll) window.scrollTo(0, 0);
-  drawFooter();
+  drawFooter(); drawBnav(r.view);
   /* R31C-07: lists that failed to load are asked again at every screen change; a screen that waits for them is drawn again once they are in */
   if (!S.lists) { const tok = S.tok; ensureLists().then(ok => { if (ok && S.tok === tok && S.listsWait && !S.dirty && !S.typed && !MODALS.length) renderRoute(true); }); }
 }
@@ -90,6 +90,16 @@ window.addEventListener('popstate', () => {
 window.addEventListener('beforeunload', e => { if (S.dirty || unsureHeld() || MODALS.some(m => m.dirty && m.dirty())) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ================= footer, offline banner, version gate ================= */
+/* GJ App 5 (U9): bottom navigation on phones - the role's four daily screens + More (the same screens as the Home tiles; nothing is hidden) */
+const BNAV = { mgr: ['home', 'scan', 'stock', 'approvals', 'more'], SALES: ['home', 'scan', 'stock', 'sell', 'more'], REPAIR: ['home', 'scan', 'stock', 'jobs', 'more'] };
+const BNAV_LBL = { home: 'Home', scan: 'Scan', stock: 'Stock', approvals: 'Approvals', sell: 'Sell', jobs: 'Jobs', more: 'More' };
+function drawBnav(view) {
+  let nav = $('#bnav');
+  if (!S.me) { if (nav) nav.remove(); return; }
+  if (!nav) { nav = h('nav', { id: 'bnav', class: 'bnav', 'aria-label': 'Main' }); document.body.appendChild(nav); nav.addEventListener('click', e => { const b = e.target.closest('button[data-view]'); if (b) go(b.dataset.view); }); }
+  const keys = (isMgr() ? BNAV.mgr : (BNAV[S.me.role] || BNAV.SALES)).filter(k => k === 'home' || k === 'more' || HOME_TILES.some(t => t[0] === k && t[2]()));
+  clear(nav); keys.forEach(k => nav.appendChild(h('button', { type: 'button', dataset: { view: k }, 'aria-current': k === view ? 'page' : null }, icon(k === 'approvals' ? 'approvals' : k), h('span', { text: BNAV_LBL[k] }))));
+}
 function drawFooter() {
   const f = $('#foot'); if (!f) return; clear(f);
   const on = Net.isOnline() && navigator.onLine !== false;

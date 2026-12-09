@@ -12,6 +12,8 @@ function notify(msg, kind) {
   else setTimeout(() => t.remove(), 4000);
   box.appendChild(t);
 }
+/* GJ App 5 (U1): skeleton rows while a list or a screen loads (the shape of what is coming, not a bare spinner) */
+function skeleton(n, text) { const k = h('div', { class: 'spin skel', role: 'status', 'aria-label': text || T.loading }); for (let i = 0; i < (n || 4); i++) k.appendChild(h('i')); return k; }
 function spinner(text) { return h('div', { class: 'spin', role: 'status' }, h('span', { class: 'spin-dot', 'aria-hidden': 'true' }), h('span', { text: text || T.loading })); }
 function errorCard(msg, retry) {
   return h('div', { class: 'card errcard', role: 'alert' }, h('p', { class: 'errmsg', text: msg || T.netFail }),
@@ -26,6 +28,19 @@ function pillKind(code) {
   return 'plain';
 }
 function kv(pairs) { const dl = h('dl', { class: 'kv' }); pairs.forEach(p => { if (!p || p[1] == null || p[1] === '') return; dl.appendChild(h('dt', { text: p[0] })); dl.appendChild(h('dd', null, p[1])); }); return dl; }
+/* GJ App 5 (U4): a card's actions - the 2-3 that matter most for this person in a sticky bar, the rest as smaller buttons under
+   "More actions" (all stay visible and in the same container, so nothing is hidden or removed). prio: button texts, most important first. */
+function splitActions(A, prio, n) {
+  const all = Array.from(A.querySelectorAll(':scope > button')); if (all.length <= (n || 3) + 1) { A.classList.add('act-bar'); return A; }
+  const rank = b => { const i = prio.indexOf(b.textContent.trim()); return i < 0 ? 999 : i; };
+  const prime = all.slice().sort((x, y) => rank(x) - rank(y)).filter(b => rank(b) < 999).slice(0, n || 3);
+  if (!prime.length) prime.push(all[0]);
+  const bar = h('div', { class: 'act-bar' }), rest = h('div', { class: 'act-rest' });
+  all.forEach(b => { if (prime.indexOf(b) >= 0) { b.classList.remove('sec'); b.classList.add('prime'); bar.appendChild(b); } else { b.classList.add('sm'); rest.appendChild(b); } });
+  prime.slice(1).forEach(b => b.classList.add('sec'));
+  A.appendChild(h('div', { class: 'act-rest-wrap' }, h('div', { class: 'act-rest-title', text: T.moreActions }), rest)); A.appendChild(bar);
+  A.classList.add('act-split'); return A;
+}
 function btn(text, onclick, cls, attrs) { return h('button', Object.assign({ type: 'button', class: 'btn ' + (cls || ''), text, onclick }, attrs || {})); }
 
 /* Runs after the current code, before any user input (a timer here could steal the focus from a fast typist). */
@@ -175,6 +190,7 @@ function mkForm(fields, init, fo) {
   }
   fields.forEach(fd => {
     if (!fd) return;
+    if (fd.t === 'sec') { F.el.appendChild(h('div', { class: 'fsec', role: 'heading', 'aria-level': '3', text: fd.l })); return; } /* GJ App 5 (U5): a section heading inside a form - no value, no check */
     const id = uid('i'), cur = init[fd.k] != null ? init[fd.k] : fd.dflt;
     let inp, wrap = h('div', { class: 'fld' + (fd.wide || fd.t === 'area' || fd.t === 'multi' || fd.t === 'static' ? ' wide' : '') + (fd.t === 'check' ? ' chk' : ''), dataset: { k: fd.k } });
     const label = h('label', { for: id }, fd.l, fd.req ? h('span', { class: 'req', 'aria-hidden': 'true', text: ' *' }) : null);
@@ -379,7 +395,7 @@ function load(root, action, data, cb) {
     const my = ++seq, d = typeof data === 'function' ? data() : data, key = action + '|' + JSON.stringify(d || {}), old = loadMemGet(key);
     clear(box); box.classList.remove('stale');
     if (old) { try { await cb(old, box); box.classList.add('stale'); box.prepend(h('div', { class: 'stale-note', text: T.updating })); } catch (e0) { clear(box); box.classList.remove('stale'); box.appendChild(spinner()); } }
-    else box.appendChild(spinner());
+    else box.appendChild(skeleton(3));
     const r = await api(action, d);
     if (!box.isConnected || my !== seq) return;
     clear(box); box.classList.remove('stale');
@@ -449,7 +465,7 @@ function tools(name, title, cols, getRows) {
 /* listView: search + filters + sortable headers + "Showing X of Y" + Load more + CSV + Print. No silent caps. */
 function listView(root, c) {
   const st = { q: '', rows: [], total: 0, sortCol: -1, sortDir: 1, seq: 0, busy: false };
-  const limit = c.limit || 100;
+  const limit = c.limit || 30; /* GJ App 5 (U2): 30 rows a page; the next page loads by itself when the end of the list comes into view */
   const cols = c.cols.filter(x => x && !(x.hide && x.hide()));
   const F = c.filters && c.filters.length ? mkForm(c.filters, c.filterInit || {}, { cls: 'filters' }) : null;
   const qIn = c.search === false ? null : h('input', { type: 'search', class: 'q', placeholder: c.searchPh || T.search, 'aria-label': T.search, autocomplete: 'off', maxlength: 60 });
@@ -459,7 +475,7 @@ function listView(root, c) {
   append(root, [bar, info, body, h('div', { class: 'more' }, more)]);
   const params = () => { const p = Object.assign({}, c.params ? c.params() : {}, F ? F.get() : {}, st.q ? { q: st.q } : {}); return c.map ? c.map(p) : p; };
   async function fetchPage(reset) {
-    const my = ++st.seq; if (reset) { st.rows = []; st.total = 0; clear(body).appendChild(spinner()); info.textContent = ''; more.hidden = true; }
+    const my = ++st.seq; if (reset) { st.rows = []; st.total = 0; clear(body).appendChild(skeleton(5)); info.textContent = ''; more.hidden = true; }
     more.disabled = true;
     const r = await api(c.action, Object.assign(params(), { offset: st.rows.length, limit }));
     more.disabled = false;
@@ -490,6 +506,8 @@ function listView(root, c) {
   if (qIn) { qIn.addEventListener('input', () => { clearTimeout(deb); deb = setTimeout(() => { st.q = qIn.value.trim(); fetchPage(true); }, 450); });
     qIn.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.repeat) { clearTimeout(deb); st.q = qIn.value.trim(); fetchPage(true); } }); }
   if (F) F.el.addEventListener('change', () => fetchPage(true));
+  /* infinite scroll: the "Load more" button stays (keyboard, old phones); it is pressed by itself when it scrolls into view */
+  if (typeof IntersectionObserver === 'function') { const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting) && !more.hidden && !more.disabled && body.isConnected) fetchPage(false); }, { rootMargin: '300px' }); io.observe(more); }
   fetchPage(true);
   return { reload: () => { const keep = window.scrollY; return fetchPage(true).then(() => window.scrollTo(0, keep)); }, rows: () => st.rows, allRows, total: () => st.total, last: () => st.last, filters: F };
 }
