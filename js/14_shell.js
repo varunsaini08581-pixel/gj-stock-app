@@ -260,13 +260,19 @@ async function boot() {
   checkDevice();
 }
 /* Start-up device check. A failed call NEVER deletes the key: it shows Retry (F400). */
+/* Speed (10 Dec 2026): with a kept session the sign-in check (auth.me) and the lists (meta.lists) are asked AT THE SAME TIME as the device
+   check instead of one after the other (4 round trips before the home screen -> 2). Their answers are used only when the device check says
+   APPROVED and auth.me succeeds; otherwise they are thrown away (S.token / S.lists cleared). The server checks every request as before. */
 async function checkDevice() {
   stage(spinner());
   await Net.syncTime();
+  let pre = null, tok0 = ''; try { tok0 = sessionStorage.getItem('gj.s') || ''; } catch (e) { /* none */ }
+  if (tok0) { S.token = tok0; const me = api('auth.me', {}, { noLock: true, raw: true }); pre = { tok: tok0, me, lists: S.lists ? null : api('meta.lists', {}, { noLock: true, raw: true }) }; }
   const r = await api('device.status', {}, { noSession: true, raw: true });
   if (document.body.classList.contains('stale')) return;
+  if (!(r.ok && r.status === 'APPROVED') && pre) { S.token = ''; pre = null; }
   if (!r.ok) { stage([h('h1', { text: T.appName }), errorCard(r.code === 'NET' || !r.msg ? T.startFail : r.msg, checkDevice)]); return; }
-  if (r.status === 'APPROVED') { if (r.label) S.deviceLabel = r.label; startSession(); return; }
+  if (r.status === 'APPROVED') { if (r.label) S.deviceLabel = r.label; startSession(pre); return; }
   if (r.status === 'PENDING') { showPending(r.pairCode); return; }
   if (r.status === 'REVOKED' || r.status === 'REPLACED' || r.status === 'UNKNOWN') { await Net.forgetDevice(); showRegister(T.regGone); return; }
   stage([h('h1', { text: T.appName }), errorCard(T.startFail, checkDevice)]);
@@ -318,12 +324,13 @@ function showPending(pairCode) {
   }, '', { id: 'checkStatus' });
   stage([h('h1', { text: T.pendTitle }), h('p', { text: T.pendMsg }), h('p', { class: 'muted', text: T.pairCode }), codeEl, err, h('div', { class: 'foot-btns' }, b)]);
 }
-async function startSession() {
+async function startSession(pre) {
   let tok = ''; try { tok = sessionStorage.getItem('gj.s') || ''; S.mobile = sessionStorage.getItem('gj.m') || ''; S.idleMin = Number(sessionStorage.getItem('gj.i')) || 15; } catch (e) { /* none */ }
-  if (!tok) { showLogin(); return; }
+  if (pre && pre.tok !== tok) pre = null;
+  if (!tok) { S.token = ''; showLogin(); return; }
   stage(spinner()); S.token = tok;
-  const r = await api('auth.me', {}, { noLock: true, raw: true });
-  if (r.ok && r.me) { S.me = r.me; enterApp(); return; }
+  const r = pre ? await pre.me : await api('auth.me', {}, { noLock: true, raw: true });
+  if (r.ok && r.me) { S.me = r.me; if (pre && pre.lists && !S.lists) { const l = await pre.lists; if (l && l.ok && S.token === tok) S.lists = l; } enterApp(); return; }
   S.token = '';
   if (r.code === 'NET') { stage([h('h1', { text: T.appName }), errorCard(T.startFail, startSession)]); return; }
   try { sessionStorage.removeItem('gj.s'); } catch (e) { /* ignore */ }
