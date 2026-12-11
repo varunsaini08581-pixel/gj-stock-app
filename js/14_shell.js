@@ -267,7 +267,9 @@ async function checkDevice() {
   stage(spinner());
   await Net.syncTime();
   let pre = null, tok0 = ''; try { tok0 = sessionStorage.getItem('gj.s') || ''; } catch (e) { /* none */ }
-  if (tok0) { S.token = tok0; const me = api('auth.me', {}, { noLock: true, raw: true }); pre = { tok: tok0, me, lists: S.lists ? null : api('meta.lists', {}, { noLock: true, raw: true }) }; }
+  if (tok0) { S.token = tok0; const me = api('auth.me', {}, { noLock: true, raw: true }); pre = { tok: tok0, me, lists: S.lists ? null : api('meta.lists', {}, { noLock: true, raw: true }) };
+    /* Speed 2 (11 Dec 2026): the Home screen's own data (home.summary) is asked in the same round trip when the app opens on Home */
+    const rv = parseHash().view; if (!rv || rv === 'home' || !VIEWS[rv]) pre.home = api('home.summary', {}, { noLock: true, raw: true }); }
   const r = await api('device.status', {}, { noSession: true, raw: true });
   if (document.body.classList.contains('stale')) return;
   if (!(r.ok && r.status === 'APPROVED') && pre) { S.token = ''; pre = null; }
@@ -330,7 +332,8 @@ async function startSession(pre) {
   if (!tok) { S.token = ''; showLogin(); return; }
   stage(spinner()); S.token = tok;
   const r = pre ? await pre.me : await api('auth.me', {}, { noLock: true, raw: true });
-  if (r.ok && r.me) { S.me = r.me; if (pre && pre.lists && !S.lists) { const l = await pre.lists; if (l && l.ok && S.token === tok) S.lists = l; } enterApp(); return; }
+  if (r.ok && r.me) { S.me = r.me; if (pre && pre.lists && !S.lists) { const l = await pre.lists; if (l && l.ok && S.token === tok) S.lists = l; }
+    if (pre && pre.home) S.preHome = { tok, p: pre.home, at: Date.now() }; enterApp(); return; }
   S.token = '';
   if (r.code === 'NET') { stage([h('h1', { text: T.appName }), errorCard(T.startFail, startSession)]); return; }
   try { sessionStorage.removeItem('gj.s'); } catch (e) { /* ignore */ }

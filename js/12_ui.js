@@ -388,6 +388,14 @@ function actionDialog(c) {
 const LOAD_MEM = new Map(); let LOAD_MEM_USER = '';
 function loadMemGet(key) { const u = (S.me && S.me.userId) || ''; if (u !== LOAD_MEM_USER) { LOAD_MEM.clear(); LOAD_MEM_USER = u; } return u ? LOAD_MEM.get(key) : null; }
 function loadMemPut(key, r) { if (!LOAD_MEM_USER) return; LOAD_MEM.delete(key); LOAD_MEM.set(key, r); while (LOAD_MEM.size > 40) LOAD_MEM.delete(LOAD_MEM.keys().next().value); }
+/* Speed 2 (11 Dec 2026): the home.summary asked at app start together with the sign-in check is used ONCE, only by the same session
+   (same token) and only within 20 s; anything else asks the server as before. */
+function takePre(action, d) {
+  const p = S.preHome; if (action !== 'home.summary' || !p) return null;
+  S.preHome = null;
+  if (p.tok !== S.token || Date.now() - p.at > 20000 || (d && Object.keys(d).length)) return null;
+  return p.p;
+}
 function load(root, action, data, cb) {
   const box = h('div', { class: 'loadbox' }); root.appendChild(box);
   let seq = 0;
@@ -396,7 +404,8 @@ function load(root, action, data, cb) {
     clear(box); box.classList.remove('stale');
     if (old) { try { await cb(old, box); box.classList.add('stale'); box.prepend(h('div', { class: 'stale-note', text: T.updating })); } catch (e0) { clear(box); box.classList.remove('stale'); box.appendChild(spinner()); } }
     else box.appendChild(skeleton(3));
-    const r = await api(action, d);
+    const pr = takePre(action, d); let r = pr ? await pr : null;
+    if (!r || !r.ok) r = await api(action, d);   /* an early answer that failed is asked again the normal way (session / PIN hooks) */
     if (!box.isConnected || my !== seq) return;
     clear(box); box.classList.remove('stale');
     if (!r.ok) { box.appendChild(errorCard(r.msg, run)); return; }
