@@ -1,6 +1,6 @@
 /* GJ App service worker. Caches the app shell only; API calls always go to the network (no offline data).
    Only successful (HTTP 200, same-origin) responses are cached, so an error page can never be served later. */
-const VERSION = '5.0.3'; /* round 67 (RV66-07): GJ App 4.0.8 - new cache name, so a page loaded before rounds 65 / 67 is replaced (R46: 4.0.7) */
+const VERSION = '5.0.4'; /* round 67 (RV66-07): GJ App 4.0.8 - new cache name, so a page loaded before rounds 65 / 67 is replaced (R46: 4.0.7) */
 const CACHE = 'gj-app-' + VERSION;
 const SHELL = ['./', 'index.html', 'style.4.0.0.css', 'config.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'app.js'];
 self.addEventListener('install', e => {
