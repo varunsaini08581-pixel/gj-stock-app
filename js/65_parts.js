@@ -53,15 +53,15 @@ function pullPartDialog(target) {
 function openPart(code) {
   const m = openModal({ title: fmt(T.ptCard, { id: code }), wide: true });
   m.reload = load(m.body, 'parts.get', { code }, (r, box) => {
-    const p = r.part || {}, st = p.status, mg = has('parts.manage'), can = has('parts');
+    const p = r.part || {}, st = p.status, mg = has('parts.manage'), can = has('parts'), salesOnly = role() === 'SALES' && !isMgrEff(); /* nightly 13 Dec 2026: sales fit / pull / undo on Sales laptops only - the server refuses them Mark faulty and any work on a repair job (parts.markFaulty, partNoJobForSales_) */
     m.titleEl.textContent = fmt(T.ptCard, { id: p.partId || code });
     box.appendChild(h('div', { class: 'chips' }, pill('PART_STATUS', st)));
     box.appendChild(h('div', { class: 'card' }, kv([[T.cType, lbl('PART_TYPE', p.type)], [T.cSpec, p.spec], [T.fSerial, p.serial], [T.ptTarget, p.target], [T.ptReceived, p.receivedOn || p.addedAt ? fmtDate(p.receivedOn || p.addedAt) : ''], [T.ptSource, partSource(p.source)] /* R46A-06 */, [T.fDealer, p.dealerName], [T.fPo, p.poNo], [T.acRate, p.rate != null && p.rate !== '' ? money(p.rate) : '']])));
     const A = h('div', { class: 'btns', id: 'partActions' }), id = p.partId;
     const dlg = (text, o, cls) => A.appendChild(btn(text, () => actionDialog(o), cls || 'sec'));
     if (can && st === 'IN_STOCK') A.appendChild(btn(T.ptFit, () => fitPartDialog('', id), ''));
-    if (can && st === 'FITTED') dlg(T.ptUndo, { title: T.ptUndo, action: 'parts.undoFit', fields: [{ k: 'reason', l: T.fReason, t: 'area', req: true, max: 200 }], build: v => ({ partId: id, reason: v.reason }), ok: T.ptUndone });
-    if (can && (st === 'IN_STOCK' || st === 'FITTED')) dlg(T.ptFaulty, { title: T.ptFaulty, action: 'parts.markFaulty', fields: [{ k: 'note', l: T.ptFaultyNote, t: 'area', req: true, max: 300 }], build: v => ({ partId: id, note: v.note }) });
+    if (can && st === 'FITTED' && !(salesOnly && /^RJ-/.test(String(p.target || '')))) dlg(T.ptUndo, { title: T.ptUndo, action: 'parts.undoFit', fields: [{ k: 'reason', l: T.fReason, t: 'area', req: true, max: 200 }], build: v => ({ partId: id, reason: v.reason }), ok: T.ptUndone });
+    if (can && !salesOnly && (st === 'IN_STOCK' || st === 'FITTED')) dlg(T.ptFaulty, { title: T.ptFaulty, action: 'parts.markFaulty', fields: [{ k: 'note', l: T.ptFaultyNote, t: 'area', req: true, max: 300 }], build: v => ({ partId: id, note: v.note }) });
     if (mg && st === 'FAULTY') dlg(T.ptToDealer, { title: T.ptToDealer, action: 'parts.toDealer', fields: [{ k: 'tracking', l: T.ouTracking, req: true, max: 60 }], build: v => ({ partId: id, tracking: v.tracking }) });
     if (mg && st === 'FAULTY') dlg(T.ptScrap, { title: T.ptScrap, intro: T.ptScrapIntro, action: 'parts.scrap', pin: true, danger: true, fields: [{ k: 'note', l: T.fNote, t: 'area', req: true, max: 300 }], build: v => ({ partId: id, note: v.note, pin: v.pin }) });
     if (mg && st === 'AT_DEALER') dlg(T.ptDealerClose, { title: T.ptDealerClose, action: 'parts.dealerClose', fields: [{ k: 'outcome', l: T.ptOutcome, t: 'sel', req: true, o: opts('PART_CLOSE') }, { k: 'creditNote', l: T.ptCreditNote, max: 40, show: v => v.outcome === 'CREDITED' }], build: v => Object.assign({ partId: id }, v) });
