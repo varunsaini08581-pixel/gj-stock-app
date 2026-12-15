@@ -380,7 +380,7 @@ function showLogin(msg) {
 async function enterApp() {
   document.body.classList.add('authed');
   const who = clear($('#who'));
-  append(who, [h('span', { class: 'who-name', text: S.me.name + ' · ' + lbl('ROLE', S.me.role) }), btn(T.logout, e => logout(e.currentTarget), 'sm ghost light', { id: 'logoutBtn' })]);
+  append(who, [h('span', { class: 'who-name', text: S.me.name + ' · ' + lbl('ROLE', S.me.role) }), btn(T.hlpBtn, () => openHelp(), 'sm light hlp-btn', { id: 'helpBtn', 'aria-label': T.hlpTitle }), btn(T.logout, e => logout(e.currentTarget), 'sm ghost light', { id: 'logoutBtn' })]);
   armIdle();
   if (!S.lists) {
     clear($('#view')).appendChild(spinner());

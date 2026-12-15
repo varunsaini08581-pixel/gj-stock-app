@@ -198,6 +198,7 @@ async function apiSend(action, data, o, rid) {
   if (r.ok && r.replayed && r.partial && typeof refresh === 'function') setTimeout(() => { try { refresh(); } catch (e) { /* the next screen shows it */ } }, 0);
   if (r.ok || o.raw) return r;
   if (!r.msg) r.msg = fmt(T.errGeneric, { code: r.code || '?' });
+  if (typeof helpNoteErr === 'function') helpNoteErr(action, r); /* owner 15 Dec 2026: GJ Help sees the last errors this app showed */
   if (r.code === 'AUTH_SESSION' && S.me && !o.noLock && Hooks.lock) {
     await Hooks.lock('session');
     r = await Net.send(action, data, { rid, session: S.token });

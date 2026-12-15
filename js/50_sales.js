@@ -23,7 +23,7 @@ Object.assign(T, {
   rsList: 'Reservations', rsEmpty: 'No reservations.', rsId: 'Receipt', rsKind: 'Kind', rsReceipt: 'Reservation receipt', rsReceiptText: 'Reservation receipt {id}\n{model} ({stock})\nCustomer: {customer} — {mobile}\nAdvance: {advance}\nReserved until: {till}', rsCancel: 'Cancel reservation', rsSell: 'Sell',
   seSentApproval: 'The price is below the minimum price. The sale was sent to the manager for approval; nothing is sold yet.',
   rqTitle: 'Request sale — {id}', rqIntro: 'Sales are recorded by the manager or owner. This request keeps the laptop for your customer and informs the manager. The laptop stays in stock until the sale is recorded.', rqPrice: 'Agreed price', rqDone: 'Sale request sent to the manager.',
-  exTitle: 'Exchanges and buybacks', exBanner: 'Exchange and buyback laptops are entered with the pendrive. Every entry needs approval by the manager or owner, who also enters the value. Upload the seller\'s ID photo and the seller\'s photo here.',
+  exTitle: 'Exchanges and buybacks', exBanner: 'Exchange and buyback laptops are entered with the pendrive. Every entry needs approval by the manager or owner, who also enters the value.',
   exId: 'Entry', exKind: 'Kind', exSeller: 'Seller / customer', exIdProof: 'ID proof', exValue: 'Value', exPhotos: 'Photos', exPhotoMissing: 'Photo missing', exPhotoOk: 'On file', exEmpty: 'No exchange entries.', exEdit: 'Edit entry', exCancel: 'Cancel entry',
   exCancelTitle: 'Cancel exchange entry {id}', exUpId: 'Upload seller ID photo', exUpSeller: 'Upload seller photo', exCard: 'Exchange entry {id}', exHold: 'On hold until'
 });
@@ -284,14 +284,14 @@ VIEWS.exchanges = {
     const lv = listView(root, { action: 'exchange.list', name: 'Exchanges', title: T.exTitle, empty: T.exEmpty, search: false, onRow: r => exDialog(r), mapRow: norm,
       filters: [{ k: 'status', l: T.fStatus, t: 'sel', o: opts('EX_STATUS'), ph: T.all }],
       cols: [{ k: 'id', l: T.exId, main: true }, { k: 'date', l: T.cDate, fmt: v => (v ? fmtDate(v) : '') }, { k: 'kind', l: T.exKind, v: r => lbl('EX_KIND', r.kind) }, { k: 'customer', l: T.exSeller, main: true }, { k: 'mobile', l: T.fMobile }, { k: 'billNo', l: T.seBill }, { k: 'stockId', l: T.fId },
-        { k: 'idProof', l: T.exIdProof, v: r => (r.idType ? lbl('ID_TYPE', r.idType) + (r.idLast4 ? ' …' + r.idLast4 : '') : '') }, { k: 'photos', l: T.exPhotos, v: r => (yes(r.photoId) && yes(r.photoSeller) ? T.exPhotoOk : T.exPhotoMissing), el: r => h('span', { class: 'pill ' + (yes(r.photoId) && yes(r.photoSeller) ? 'good' : 'bad'), text: yes(r.photoId) && yes(r.photoSeller) ? T.exPhotoOk : T.exPhotoMissing }) },
+        { k: 'idProof', l: T.exIdProof, v: r => (r.idType ? lbl('ID_TYPE', r.idType) + (r.idLast4 ? ' …' + r.idLast4 : '') : '') },
         { k: 'value', l: T.exValue, num: true, fmt: v => (v == null || v === '' ? '' : money(v)), csv: r => r.value, hide: () => !val }, { k: 'status', l: T.fStatus, v: r => lbl('EX_STATUS', r.status), el: r => pill('EX_STATUS', r.status, r.status === 'CLOSED' ? 'good' : (r.status === 'PENDING' || r.status === 'SCANNED' ? 'warn' : 'bad')) }] });
     S.refresh = lv.reload;
     function exDialog(x) {
       const m = openModal({ title: fmt(T.exCard, { id: x.id }) });
       m.body.appendChild(kv([[T.exKind, lbl('EX_KIND', x.kind)], [T.fStatus, pill('EX_STATUS', x.status, 'plain')], [T.exSeller, x.customer], [T.fMobile, x.mobile], [T.seBill, x.billNo], [T.fId, x.stockId], [T.exIdProof, x.idType ? lbl('ID_TYPE', x.idType) + (x.idLast4 ? ' …' + x.idLast4 : '') : ''],
-        [lbl('PHOTO', 'ID_PHOTO'), yes(x.photoId) ? T.exPhotoOk : T.exPhotoMissing], [lbl('PHOTO', 'SELLER_PHOTO'), yes(x.photoSeller) ? T.exPhotoOk : T.exPhotoMissing], val && x.value != null && x.value !== '' ? [T.exValue, money(x.value)] : null, x.holdUntil ? [T.exHold, fmtDate(x.holdUntil)] : null]));
-      if (x.status === 'PENDING' || x.status === 'SCANNED') append(m.body, [photoButton(T.exUpId, 'ID_PHOTO', () => x.id, () => { m.close(); lv.reload(); }), photoButton(T.exUpSeller, 'SELLER_PHOTO', () => x.id, () => { m.close(); lv.reload(); })]);
+        val && x.value != null && x.value !== '' ? [T.exValue, money(x.value)] : null, x.holdUntil ? [T.exHold, fmtDate(x.holdUntil)] : null]));
+      /* owner 15 Dec 2026: no seller ID photo / seller photo upload any more */
       if (val && x.status === 'PENDING') m.body.appendChild(h('div', { class: 'btns' },
         btn(T.exEdit, () => { m.close(); actionDialog({ title: T.exEdit, action: 'exchange.edit', init: x, fields: [{ k: 'customer', l: T.exSeller, max: 60 }, { k: 'mobile', l: T.fMobile, t: 'mobile' }, { k: 'billNo', l: T.seBill, max: 40 }], build: (v, F) => { const ch = F.changed(); if (!Object.keys(ch).length) { notify(T.edNothing, 'ok'); return null; } return { id: x.id, fields: ch }; } }); }, 'sec'),
         btn(T.exCancel, () => { m.close(); actionDialog({ title: fmt(T.exCancelTitle, { id: x.id }), action: 'exchange.cancel', danger: true, submit: T.exCancel, fields: [{ k: 'reason', l: T.fReason, t: 'area', req: true, max: 200 }], build: v => ({ id: x.id, reason: v.reason }) }); }, 'sec')));

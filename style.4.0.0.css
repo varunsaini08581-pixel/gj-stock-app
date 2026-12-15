@@ -346,3 +346,18 @@ details.tech > summary { cursor: pointer; color: var(--muted); font-size: 13px; 
 .ap-groups button{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line-2);background:#fff;border-radius:999px;padding:6px 12px;min-height:44px;cursor:pointer;color:var(--text-2)}
 .ap-groups button[aria-pressed="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
 .ap-groups b{font-variant-numeric:tabular-nums;margin-left:4px}
+/* GJ Help (owner 15 Dec 2026) */
+.hlp-log{display:flex;flex-direction:column;gap:10px;max-height:46vh;overflow:auto;margin:6px 0 10px}
+.hlp-log:empty{display:none}
+.hlp-msg{border-radius:var(--r-sm);padding:10px 12px;font-size:var(--fs);line-height:1.5;max-width:92%}
+.hlp-msg.me{align-self:flex-end;background:var(--plain-bg)}
+.hlp-msg.bot{align-self:flex-start;background:var(--ok-bg);border:1px solid var(--ok-line)}
+.hlp-msg.wait{opacity:.7}
+.hlp-who{font-size:var(--fs-xs);font-weight:700;color:var(--muted);margin-bottom:3px}
+.hlp-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.hlp-q{width:100%;min-height:72px;border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;font:inherit;font-size:var(--fs);resize:vertical}
+.hlp-row{margin-top:8px}
+.hlp-thumb{display:flex;align-items:center;gap:10px;margin-top:8px}
+.hlp-thumb img{max-height:120px;max-width:60%;border:1px solid var(--line);border-radius:8px}
+.hlp-btn{margin-right:6px}
+.hlp-last{display:block;width:100%;text-align:left;white-space:normal;margin:2px 0 10px;background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn)}

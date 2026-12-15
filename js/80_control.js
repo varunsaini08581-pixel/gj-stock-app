@@ -184,7 +184,8 @@ function openApproval(id) {
     if (d.candidate || d.latest) { const keys = Array.from(new Set(Object.keys(d.latest || {}).concat(Object.keys(d.candidate || {}))));
       box.appendChild(h('h3', { text: T.apSnap })); box.appendChild(simpleTable([{ k: 'f', l: T.apSnapField, main: true }, { k: 'a', l: T.apLatest }, { k: 'b', l: T.apCandidate }], keys.map(k => ({ f: C.REC_FIELD[k] || humanCode(k), a: recValue(k, (d.latest || {})[k]), b: recValue(k, (d.candidate || {})[k]) })))); }
     box = box0; if (techBox.children.length > 1) box.appendChild(techBox);
-    if (d.photos) { const ph = h('div', { class: 'card' }, h('h3', { text: T.apPhotos })); (d.photos || []).forEach(p => { const have = !!(p.fileId || p.dataUrl); ph.appendChild(h('p', null, h('b', { text: lbl('PHOTO', p.kind) + ': ' }), h('span', { class: 'pill ' + (have ? 'good' : 'bad'), text: have ? T.apPhotoOk : T.apPhotoMissing })));
+    const phHave = (d.photos || []).filter(p => p.fileId || p.dataUrl); /* owner 15 Dec 2026: seller photos are optional - only photos on file are shown */
+    if (phHave.length) { const ph = h('div', { class: 'card' }, h('h3', { text: T.apPhotos })); phHave.forEach(p => { const have = !!(p.fileId || p.dataUrl); ph.appendChild(h('p', null, h('b', { text: lbl('PHOTO', p.kind) + ': ' }), h('span', { class: 'pill ' + (have ? 'good' : 'bad'), text: have ? T.apPhotoOk : T.apPhotoMissing })));
       if (p.dataUrl && /^data:image\/(jpeg|png);base64,/.test(p.dataUrl)) ph.appendChild(h('img', { class: 'thumb', src: p.dataUrl, alt: lbl('PHOTO', p.kind) })); }); box.appendChild(ph); }
     if (d.referenceRates) box.appendChild(h('div', { class: 'card' }, h('h3', { text: T.apRates }), kv([[T.apAvg, d.referenceRates.avg != null ? money(d.referenceRates.avg) : ''], [T.apLast, d.referenceRates.last != null ? money(d.referenceRates.last) : '']])));
     if (!pending) return;
