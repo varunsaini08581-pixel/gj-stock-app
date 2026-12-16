@@ -56,6 +56,7 @@ VIEWS.home = {
       if ((r.banners || []).length) { const nc = h('div', { class: 'card notices', id: 'homeNotices' }, h('h2', { class: 'card-title' }, icon('info'), h('span', { text: T.notices })));
         r.banners.forEach(b => nc.appendChild(h('div', { class: 'note ' + (b.level === 'BAD' ? 'bad' : 'warn'), role: 'status', text: b.msg || lbl('BANNER', b.code) }))); banners.appendChild(nc); }
       Object.assign(badges, r.counts || {}); drawTiles();
+      if (typeof nqFromSummary === 'function') nqFromSummary(r, false); /* owner 17 Dec 2026: Pending now cards */
       const card = h('div', { class: 'card' }, h('h2', { text: T.todo }));
       if (r.cycle && r.cycle.id) {
         const c = r.cycle;

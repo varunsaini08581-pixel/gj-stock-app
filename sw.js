@@ -1,6 +1,6 @@
 /* GJ App service worker. Caches the app shell only; API calls always go to the network (no offline data).
    Only successful (HTTP 200, same-origin) responses are cached, so an error page can never be served later. */
-const VERSION = '5.0.9'; /* round 67 (RV66-07): GJ App 4.0.8 - new cache name, so a page loaded before rounds 65 / 67 is replaced (R46: 4.0.7) */
+const VERSION = '5.1.0'; /* round 67 (RV66-07): GJ App 4.0.8 - new cache name, so a page loaded before rounds 65 / 67 is replaced (R46: 4.0.7) */
 const CACHE = 'gj-app-' + VERSION;
 const SHELL = ['./', 'index.html', 'style.4.0.0.css', 'config.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'app.js'];
 self.addEventListener('install', e => {
@@ -32,4 +32,13 @@ self.addEventListener('fetch', e => {
       return r;
     }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(m => m || Response.error()))
   );
+});
+/* owner 17 Dec 2026: a tap on a "pending work" notification opens (or brings forward) the GJ App on its Home screen */
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || './#home';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) { if (c.url.split('#')[0] === url.split('#')[0] && 'focus' in c) return c.focus(); }
+    return self.clients.openWindow ? self.clients.openWindow(url) : null;
+  }));
 });

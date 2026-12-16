@@ -378,6 +378,7 @@ function showLogin(msg) {
   }
 }
 async function enterApp() {
+  if (typeof notifGate === 'function') await notifGate(); /* owner 17 Dec 2026: notifications must be allowed */
   document.body.classList.add('authed');
   const who = clear($('#who'));
   append(who, [h('span', { class: 'who-name', text: S.me.name + ' · ' + lbl('ROLE', S.me.role) }), btn(T.hlpBtn, () => openHelp(), 'sm light hlp-btn', { id: 'helpBtn', 'aria-label': T.hlpTitle }), btn(T.logout, e => logout(e.currentTarget), 'sm ghost light', { id: 'logoutBtn' })]);
@@ -388,6 +389,7 @@ async function enterApp() {
     if (!ok) notify(T.listsFail, 'bad');
   }
   renderRoute();
+  if (typeof nqStart === 'function') nqStart();
 }
 Hooks.forcePin = () => showChangePin(true);
 
