@@ -5,7 +5,7 @@ Object.assign(T, {
   hlpBtn: 'Help', hlpTitle: 'GJ Help - ask how to do it', hlpIntro: 'Write what you want to do, or what went wrong. GJ Help already sees the screen you are on and the last error of this app. Problem on another laptop or the pendrive? Take a photo of that screen with this phone. You get the steps.',
   hlpAsk: 'Ask', hlpQ: 'Your question', hlpPh: 'e.g. How do I deliver a repair job? / What does this error mean?', hlpPic: 'Add screenshot', hlpPicChange: 'Change screenshot',
   hlpPicDel: 'Remove', hlpCam: 'Take photo of the screen', hlpLast: 'Explain my last error', hlpLastQ: 'What does my last error mean, and what should I do now?', hlpPicBad: 'This picture could not be read. Take the screenshot again.', hlpWait: 'Thinking...', hlpYou: 'You', hlpBot: 'GJ Help', hlpNew: 'New question',
-  hlpLeft: '{n} questions left today.', hlpPicSent: '(screenshot sent)', hlpNote: 'GJ Help can make mistakes. If the steps do not work, send the screenshot to Aakash sir.',
+  hlpLeft: '{n} questions left this month.', hlpPicSent: '(screenshot sent)', hlpNote: 'GJ Help can make mistakes. If the steps do not work, send the screenshot to Aakash sir.',
   hlpSet: 'AI assistant', hlpSetTitle: 'AI assistant (GJ Help)', hlpKey: 'Gemini API key (from Google AI Studio)', hlpKeyHint: 'Paste the key yourself. It is kept on the server only and never shown again. Leave empty to remove the key.',
   hlpSaved: 'Saved.', hlpStatus: 'Key: {key} · Switched on: {on} · Model: {model} · Questions today: {n}', hlpSet1: 'set', hlpSet0: 'not set'
 });
@@ -85,5 +85,5 @@ async function helpSettings(b) {
   const st = await runAction(b, 'help.status', {}, { ok: false, refresh: false });
   if (!st.ok) return;
   actionDialog({ title: T.hlpSetTitle, intro: fmt(T.hlpStatus, { key: st.keySet ? T.hlpSet1 : T.hlpSet0, on: lbl('YN', st.on ? 'Y' : 'N'), model: st.model || '-', n: st.today || 0 }),
-    action: 'help.setKey', pin: true, fields: [{ k: 'key', l: T.hlpKey, hint: T.hlpKeyHint, wide: true, max: 120 }], ok: T.hlpSaved, refresh: false });
+    action: 'help.setKey', pin: true, fields: [{ k: 'key', l: T.hlpKey, hint: T.hlpKeyHint, wide: true, max: 300 }], ok: T.hlpSaved, refresh: false });
 }
