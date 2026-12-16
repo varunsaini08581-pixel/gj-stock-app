@@ -10,7 +10,7 @@ Object.assign(T, {
   jbParts: 'Parts fitted', jbFit: 'Fit part', jbPull: 'Pull part', jbLines: 'Other charges and customer\'s own parts', jbLineAdd: 'Add charge / part', jbLineKind: 'Kind', jbLineText: 'Description', jbLineAmount: 'Amount charged', jbLineCost: 'Cost to shop', jbLinesNone: 'No other charges.',
   jbOutside: 'Outside', jbOutNow: 'Outside now: {reason} — {partner}. Due back {due}.', jbOutSend: 'Send outside (no scan)', jbOutBack: 'Record return from outside', jbOutHint: 'A job that starts normally is sent outside with the pendrive.',
   jbSlips: 'Customer slips', jbSlipIntake: 'Intake slip', jbSlipReady: '"Ready for pickup" message', jbSlipMark: 'Mark slip as sent', jbSlipMarked: 'Slip marked as sent.', jbSlipMarkedAuto: 'Slip marked as sent.', jbPin: 'Pickup PIN: {pin}',
-  jbDeliver: 'Deliver to customer', jbBill: 'Bill no. (required for every delivery)', jbCustPin: 'Customer\'s pickup PIN (4 digits)', jbNoPin: 'No PIN — deliver with ID proof (manager / owner only)', jbIdType: 'ID type', jbIdLast4: 'Last 4 digits of the ID',
+  jbDeliver: 'Deliver to customer', jbBill: 'Bill no. (blank = job number)', jbCustPin: 'Customer\'s pickup PIN (4 digits)', jbNoPin: 'No PIN — deliver with ID proof (manager / owner only)', jbIdType: 'ID type', jbIdLast4: 'Last 4 digits of the ID',
   jbCollector: 'Collected by (name)', jbCollectorMobile: 'Collector\'s mobile', jbItemsReturned: 'All items received with the laptop were returned', jbOldParts: 'Old parts returned to the customer', jbNoScanReason: 'Reason for delivering without a delivery scan (manager / owner)',
   jbNoPinIntro: 'Only when the customer has lost the phone or forgotten the PIN. Check their ID before handing over.', jbDelivered: 'Laptop delivered to the customer.', jbDeliverBtn: 'Deliver',
   jbCancel: 'Cancel job', jbCancelTitle: 'Cancel job {id}', jbCancelIntro: 'The job is closed without repair. The laptop stays in the Repair count until it is returned to the customer. When parts were used, the cancellation needs approval.', jbCancelled: 'Job cancelled.',
@@ -18,7 +18,7 @@ Object.assign(T, {
   jbReminderDone: 'Reminder recorded.', jbHistory: 'History', jbPrevious: 'Earlier jobs of this customer / laptop', jbNoneYet: 'No entries yet.',
   jnTitle: 'New job without scan', jnIntro: 'Only for a customer laptop that cannot be scanned with the pendrive. Every other job is created with the pendrive.', jnSticker: 'RJ sticker', jnReason: 'Why it cannot be scanned', jnSerial: 'Laptop serial number',
   jnRam: 'RAM serial numbers (separated by commas)', jnDisk: 'Disk serial numbers (separated by commas)', jnTech: 'Technician', jnTechPh: 'Select technician', jnType: 'Job type', jnComeback: 'Comeback of job (RJ, optional)', jnCreated: 'Job {id} created.',
-  jqTitle: 'Quick service', jqIntro: 'For small work done at the counter while the customer waits. A bill number is always required.', jqWork: 'Work done', jqAmount: 'Amount', jqDone: 'Quick service {id} recorded.'
+  jqTitle: 'Quick service', jqIntro: 'For small work done at the counter while the customer waits. Bill no. is optional; when blank, the service number is recorded.', jqWork: 'Work done', jqAmount: 'Amount', jqDone: 'Quick service {id} recorded.'
 });
 const OPEN_JOB = ['RECEIVED', 'IN_PROGRESS', 'WAITING_PART', 'OUTSIDE', 'READY'];
 const techOpts = () => userOpts(u => u.role === 'REPAIR' || u.role === 'MANAGER');
@@ -146,7 +146,7 @@ function deliverBox(j) {
   const mgr = has('job.deliverNoPin');
   /* fix round 5: paid now = final amount - advance; a mixed payment carries its split; an advance above the bill is settled (refund + mode) */
   const cancelledJob = j.awaitingReturn === true || j.status === 'CANCELLED', adv5 = Number(j.held != null && j.held !== '' ? j.held : j.advance) || 0 /* T-fix (R3B-02): what the shop holds, also after an earlier delivery */, fin5 = v => (cancelledJob ? Number(v.finalAmount) || 0 : Number(j.finalAmount) || 0), over5 = v => Math.max(0, adv5 - fin5(v));
-  const F = mkForm([{ k: 'billNo', l: T.jbBill, req: true, max: 40 }, cancelledJob ? { k: 'finalAmount', l: T.jbCheckCharge, t: 'money', req: true, min: 0, dflt: 0 } : null, { k: 'payMode', l: T.sePay, t: 'sel', req: true, placeholder: true, o: payOpts },
+  const F = mkForm([{ k: 'billNo', l: T.jbBill, max: 40 }, cancelledJob ? { k: 'finalAmount', l: T.jbCheckCharge, t: 'money', req: true, min: 0, dflt: 0 } : null, { k: 'payMode', l: T.sePay, t: 'sel', req: true, placeholder: true, o: payOpts },
     { k: 'splitCASH', l: fmt(T.seSplit, { mode: lbl('PAY', 'CASH') }), t: 'money', show: v => v.payMode === 'MIXED' }, { k: 'splitUPI', l: fmt(T.seSplit, { mode: lbl('PAY', 'UPI') }), t: 'money', show: v => v.payMode === 'MIXED' },
     { k: 'splitCARD', l: fmt(T.seSplit, { mode: lbl('PAY', 'CARD') }), t: 'money', show: () => false }, { k: 'splitBANK', l: fmt(T.seSplit, { mode: lbl('PAY', 'BANK') }), t: 'money', show: () => false },
     adv5 > 0 ? { k: 'advanceRefund', l: fmt(T.jbAdvRefund, { advance: money(adv5) }), t: 'money', req: true, min: 0, show: v => over5(v) > 0 } : null, adv5 > 0 ? { k: 'advanceRefundMode', l: T.jbAdvRefundMode, t: 'sel', req: true, placeholder: true, o: payOpts1, show: v => over5(v) > 0 } : null,
@@ -191,7 +191,7 @@ function jobNoScanDialog(sticker) {
 }
 function quickDialog() {
   return actionDialog({ title: T.jqTitle, intro: T.jqIntro, action: 'job.quick', fields: [{ k: 'customer', l: T.fCustomer, req: true, max: 60 }, { k: 'mobile', l: T.fMobile, t: 'mobile', req: true }, { k: 'work', l: T.jqWork, t: 'area', req: true, max: 200 }, { k: 'amount', l: T.jqAmount, t: 'money', req: true, min: 0 },
-    { k: 'billNo', l: T.jbBill, req: true, max: 40 }, { k: 'payMode', l: T.sePay, t: 'sel', req: true, placeholder: true, o: payOpts1 }], ok: r => fmt(T.jqDone, { id: r.jobId }) });
+    { k: 'billNo', l: T.jbBill, max: 40 }, { k: 'payMode', l: T.sePay, t: 'sel', req: true, placeholder: true, o: payOpts1 }], ok: r => fmt(T.jqDone, { id: r.jobId }) });
 }
 
 /* ---------- round 92 (owner 2 Dec 2026): the full job card, payments, calls, complaints, PDF slip, technician's month ---------- */
