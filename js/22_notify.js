@@ -6,10 +6,10 @@
    nothing comes until it is opened again - then the cards show everything that is pending. */
 const NQ_ORDER = ['APPROVALS', 'SALE_REQUESTS', 'HANDOVER_ACCEPT', 'TODO', 'UNCONFIRMED_SALES', 'SLIPS_NOT_SENT', 'COUNT_TURN', 'SPOT_CHECK', 'CYCLE_RESPONSIBLE',
   'SCAN_DUE', 'DAY_CLOSE', 'PARTS_COUNT_DUE', 'EXEMPT_SIGHT', 'ROTA_NOT_SET', 'CYCLE_RESPONSIBLE_ABSENT', 'REVIEW_AUTO', 'ALERTS'];
-const NQ_MAX = 5, NQ_POLL_MS = 8 * 60000;
+const NQ_MAX = 5, NQ_POLL_MS = 5 * 60000; /* owner 18 Dec 2026: every 5 minutes, ALL pending work again (cards + notification) */
 const NQ = { shown: false, seen: null, later: {}, timer: 0, busy: false, modal: null };
 Object.assign(T, {
-  nqTitle: 'Pending now', nqIntro: 'Work waiting for you. Do it now, or tap Later to see it again next time you open the app.',
+  nqTitle: 'Pending now', nqIntro: 'Work waiting for you. Do it now, or tap Later - it comes back in 5 minutes until it is done.',
   nqNow: 'Do it now', nqLater: 'Later', nqDone: 'Done', nqMore: '{n} more on the Home screen', nqAllLater: 'Later for all',
   nqNotifTitle: 'GJ App', nqNotifMore: ' (+{n} more)',
   ngTitle: 'Allow notifications', ngWhy: 'The GJ App tells you at once when an approval, a handover or other work is waiting for you. For this, notifications must be allowed on this phone / PC. The app opens after you allow them.',
@@ -67,12 +67,21 @@ function nqFromSummary(r, fromPoll) {
     return;
   }
   if (!fromPoll) { NQ.seen = Object.assign(NQ.seen || {}, seenNow); return; }
-  const fresh = items.filter(t => { const k = nqKey(t), was = NQ.seen ? NQ.seen[k] : undefined; return was === undefined || (Number(t.n) || 1) > was; });
-  NQ.seen = seenNow;
-  if (!fresh.length) return;
-  fresh.forEach(t => { delete NQ.later[nqKey(t)]; });
-  if (document.hidden) nqNotify(fresh); else nqShow(fresh.slice(0, NQ_MAX), fresh.length);
+  /* owner 18 Dec 2026: every reminder shows everything that is still pending - "Later" only hides a card until the next reminder */
+  NQ.seen = seenNow; NQ.later = {};
+  if (!items.length) return;
+  if (document.hidden) nqNotify(items); else nqShowWhenFree(items);
 }
+/* the cards never open over a form that is being filled: they wait (checked every minute) until no form is open and nothing is being typed */
+function nqBusy() { const a = document.activeElement; return MODALS.length > 0 || !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.value) || Date.now() - (NQ.typedAt || 0) < 30000; }
+function nqShowWhenFree(items, tries) {
+  clearTimeout(NQ.waitT);
+  if (!S.me || S.locked) return;
+  if (NQ.modal && NQ.modal.el.isConnected) NQ.modal.close();
+  if (nqBusy()) { if ((tries || 0) < 4) NQ.waitT = setTimeout(() => nqShowWhenFree(items, (tries || 0) + 1), 60000); return; }
+  nqShow(items.slice(0, NQ_MAX), items.length);
+}
+document.addEventListener('input', () => { NQ.typedAt = Date.now(); }, true);
 async function nqNotify(list) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   const body = nqText(list[0]) + (list.length > 1 ? fmt(T.nqNotifMore, { n: list.length - 1 }) : '');
