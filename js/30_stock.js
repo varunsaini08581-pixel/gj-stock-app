@@ -239,6 +239,7 @@ function oldNoScanDialog(sticker) {
 /* ---------- V5 stock list ---------- */
 const STOCK_COLS = () => [{ k: 'id', l: T.fId, main: true }, { k: 'model', l: T.fModel, main: true, v: modelText }, { k: 'cpu', l: T.fCpu }, { k: 'ramSt', l: T.fRamSt, v: ramSt }, { k: 'gpu', l: T.fGpu, v: it => (it.gpu ? lbl('GPU', it.gpu) : '') }, { k: 'touch', l: T.fTouch, v: r => lbl('TOUCH', r.touch) },
   { k: 'serial', l: T.fSerial }, { k: 'status', l: T.fStatus, card: true, v: r => lbl('STATUS', r.status), el: r => pill('STATUS', r.status) }, { k: 'lastPendriveBy', l: T.fCheckedBy, v: r => userName(r.lastPendriveBy) }];
+Object.assign(T, { stTransitHelp: 'These laptops were handed over to another section and nobody there has accepted them yet. The receiving section accepts each one: GJ Pendrive in the laptop → sticker → Accept → check charger, screen, keyboard, body (D08). Until then the laptop is nobody\'s responsibility - remind that section.' });
 VIEWS.stock = {
   title: T.slTitle, perm: () => has('stock.view'),
   render(root, arg) {
@@ -248,6 +249,7 @@ VIEWS.stock = {
       { k: 'ageDays', l: T.fAge, num: true }, { k: 'purchaseRate', l: T.fRate, num: true, fmt: v => (v === '' || v == null ? '' : money(v)), csv: r => (r.purchaseRate == null ? '' : r.purchaseRate), hide: () => !has('cost.view') }]);
     let lv;
     viewHead(root, T.slTitle, [has('outside') ? btn(T.tOutside, () => go('outside'), 'sec') : null, btn(T.slPrint8, async e => { const b8 = e.currentTarget; b8.disabled = true; const rows = await lv.allRows(); b8.disabled = false; printTable(rows.length < lv.total() ? T.slTitle + ' — ' + fmt(T.showing, { x: rows.length, y: lv.total() }) : T.slTitle, base.concat([{ k: 'scanCycleState', l: T.fScanStatus, v: r => lbl('CYCLE_STATE', r.scanCycleState) }]), rows); }, 'sec sm')]);
+    if (arg === 'transit') root.appendChild(note(T.stTransitHelp, 'warn')); /* owner 18 Dec 2026: the number on the Stock list tile */
     lv = listView(root, { action: 'stock.list', name: 'Stock_list', title: T.slTitle, cols, searchPh: T.slSearch, empty: T.slEmpty, onRow: r => openLaptop(r.id),
       filterInit: arg === 'transit' ? { flag: 'IN_TRANSIT' } : (arg === 'pending' ? { flag: 'PENDING' } : (/^loc-(SALES|REPAIR|OUTSIDE)$/.test(arg || '') ? { location: arg.slice(4) } : {})), /* GJ App 5 (U10): dashboard numbers open the matching list */
       filters: [{ k: 'state', l: T.fState, t: 'sel', o: opts('STATE'), ph: T.slStateDefault }, { k: 'status', l: T.fStatus, t: 'sel', o: opts('STATUS'), ph: T.all }, { k: 'location', l: T.fSection, t: 'sel', o: opts('LOCATION', ['SALES', 'REPAIR', 'OUTSIDE']), ph: T.all },
