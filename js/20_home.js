@@ -49,7 +49,7 @@ VIEWS.home = {
       HOME_TILES.filter(t => main.indexOf(t[0]) >= 0 && t[2]()).sort((a, b) => main.indexOf(a[0]) - main.indexOf(b[0])).forEach((t, i) => tiles.appendChild(tile(t[0], t[0] === 'dash' ? T.tReports : T[t[1]], (Number(badges[TILE_BADGE[t[0]]]) || 0) + (t[0] === 'sales' ? Number(badges[TILE_BADGE.reservations]) || 0 : 0), i < 4 ? 'prime' : '')));
       const more = homeMore(), mb = more.reduce((s, t) => s + (Number(badges[TILE_BADGE[t[0]]]) || 0), 0);
       if (more.length) tiles.appendChild(tile('more', T.tMore, mb)); };
-    tiles.addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) go(b.dataset.view); });
+    tiles.addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) go(b.dataset.view, b.dataset.view === 'sales' && b.querySelector('.badge') ? 'unconfirmed' : ''); }); /* owner 18 Dec 2026: a Sales tile with a number opens the sales waiting for confirmation */
     drawTiles();
     load(todoBox, 'home.summary', {}, (r, box) => {
       clear(banners); clear(acts); /* R89: the callback can run twice (remembered answer, then the new one) */
@@ -64,7 +64,7 @@ VIEWS.home = {
           h('div', { class: 'btns' }, btn(T.tCycle, () => go('cycle'), 'sec'), has('sheet.submit') ? btn(T.submitSheet, () => submitSheetDialog(), '', { id: 'homeSubmitSheet' }) : null)));
       }
       const items = (r.todo || []).filter(t => t && (t.code || t.kind)).map(t => Object.assign({ kind: t.code || t.kind }, t));   /* server: todo[].code */
-      if (items.length) { const ul = h('ul', { class: 'todo' }); items.forEach(t => ul.appendChild(h('li', { dataset: { todo: t.kind } }, h('span', { text: t.text || fmt(lbl('TODO', t.kind), Object.assign({}, t, { n: t.n == null ? '' : t.n, sectionText: t.section ? lbl('SECTION', t.section) : '' })) }), TODO_VIEW[t.kind] ? btn(T.open, () => go(TODO_VIEW[t.kind], t.kind === 'HANDOVER_ACCEPT' ? 'transit' : (t.kind === 'REVIEW_AUTO' ? 'review' : '')), 'sec sm') : null))); card.appendChild(ul); }
+      if (items.length) { const ul = h('ul', { class: 'todo' }); items.forEach(t => ul.appendChild(h('li', { dataset: { todo: t.kind } }, h('span', { text: t.text || fmt(lbl('TODO', t.kind), Object.assign({}, t, { n: t.n == null ? '' : t.n, sectionText: t.section ? lbl('SECTION', t.section) : '' })) }), TODO_VIEW[t.kind] ? btn(T.open, () => go(TODO_VIEW[t.kind], t.kind === 'HANDOVER_ACCEPT' ? 'transit' : (t.kind === 'REVIEW_AUTO' ? 'review' : (t.kind === 'UNCONFIRMED_SALES' ? 'unconfirmed' : ''))), 'sec sm') : null))); card.appendChild(ul); }
       else if (!(r.cycle && r.cycle.id)) card.appendChild(h('p', { class: 'empty', text: T.todoNone }));
       box.appendChild(card);
       /* owner 26 Nov: quick fixes - the technician takes / finishes them here, the salesperson sees his own */
@@ -86,7 +86,7 @@ VIEWS.more = {
     viewHead(root, T.tMore);
     const tiles = h('div', { class: 'tiles' }); root.appendChild(tiles);
     homeMore().forEach(t => tiles.appendChild(h('button', { type: 'button', class: 'tile', dataset: { view: t[0] } }, icon(TILE_ICON[t[0]] || t[0]), h('span', { class: 'tile-l', text: T[t[1]] }))));
-    tiles.addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) go(b.dataset.view); });
+    tiles.addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) go(b.dataset.view, b.dataset.view === 'sales' && b.querySelector('.badge') ? 'unconfirmed' : ''); }); /* owner 18 Dec 2026: a Sales tile with a number opens the sales waiting for confirmation */
   }
 };
 const TILE_ICON = { dash: 'reports', daymoney: 'daymoney', dayclose: 'dayclose', fp: 'fp' };
@@ -110,7 +110,10 @@ VIEWS.scan = {
       const id = (r.item && (r.item.id || r.item.partId)) || r.id || code;
       const card = h('div', { class: 'card' });
       switch (r.kind) {
-        case 'STOCK': case 'SOLD': card.appendChild(h('p', null, h('b', { text: id + ' ' }), pill('LOOKUP', r.kind, 'plain'))); card.appendChild(btn(T.open, () => openLaptop(id), 'sec')); openLaptop(id); break;
+        case 'STOCK': case 'SOLD': card.appendChild(h('p', null, h('b', { text: id + ' ' }), pill('LOOKUP', r.kind, 'plain'))); card.appendChild(btn(T.open, () => openLaptop(id), 'sec')); openLaptop(id);
+          /* owner 18 Dec 2026: the owner / manager completes today's random check of this laptop with the phone scan */
+          if (r.kind === 'STOCK' && isMgr()) api('spot.sight', { stockId: id }).then(x => { if (x.ok && x.done) notify(fmt(T.spotSeen, { id }), 'ok'); });
+          break;
         case 'JOB': card.appendChild(h('p', null, h('b', { text: id + ' ' }), pill('LOOKUP', r.kind, 'plain'))); card.appendChild(btn(T.open, () => openJob(id), 'sec')); openJob(id); break;
         case 'PART': card.appendChild(h('p', null, h('b', { text: id + ' ' }), pill('LOOKUP', r.kind, 'plain'))); card.appendChild(btn(T.open, () => openPart(id), 'sec')); openPart(id); break;
         case 'FREE_GJ': card.appendChild(h('p', { class: 'scan-msg', text: fmt(T.scanFreeGj, { id }) })); card.appendChild(note(T.scanFreeHint));

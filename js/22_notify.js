@@ -33,7 +33,7 @@ function nqText(t) { return t.text || fmt(lbl('TODO', t.kind), Object.assign({},
 function nqCanGo(t) { return t.kind === 'TODO' ? (typeof canOpenRef === 'function' && canOpenRef(t.ref)) : !!(typeof TODO_VIEW === 'object' && TODO_VIEW[t.kind]); }
 function nqGo(t) {
   if (t.kind === 'TODO') { if (typeof openRef === 'function') openRef(t.ref); return; }
-  go(TODO_VIEW[t.kind], t.kind === 'HANDOVER_ACCEPT' ? 'transit' : (t.kind === 'REVIEW_AUTO' ? 'review' : ''));
+  go(TODO_VIEW[t.kind], t.kind === 'HANDOVER_ACCEPT' ? 'transit' : (t.kind === 'REVIEW_AUTO' ? 'review' : (t.kind === 'UNCONFIRMED_SALES' ? 'unconfirmed' : '')));
 }
 function nqShow(list, total) {
   if (!list.length || !S.me || S.locked || S.forcedPin || window.GJ_NO_NQ) return; /* GJ_NO_NQ: set only by the UI tests */
