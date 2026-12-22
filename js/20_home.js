@@ -10,6 +10,7 @@ Object.assign(T, {
   scanTitle: 'Scan / Search', scanLabel: 'GJ / RJ sticker, serial number or part serial', scanHint: 'Scan with the scanner, or type the code and press Enter.', find: 'Find',
   scanNone: '"{code}" was not found in stock, parts or repair jobs.', scanFreeGj: '{id} is an unused GJ sticker.', scanFreeRj: '{id} is an unused repair (RJ) sticker.', scanVoid: '{id} is a cancelled sticker. It cannot be used again.',
   scanFreeHint: 'Laptops that power on are entered with the pendrive. Use the options below only for a laptop that cannot be scanned.',
+  scanFreeNone: 'A new laptop is entered with the pendrive. For a laptop that cannot be scanned, ask the Repair team (dealer laptop) or the owner.',
   optOldNoScan: 'Enter old stock without scan', optRecvNoScan: 'Receive dealer laptop without scan', optJobNoScan: 'New job without scan'
 });
 
@@ -116,7 +117,7 @@ VIEWS.scan = {
           break;
         case 'JOB': card.appendChild(h('p', null, h('b', { text: id + ' ' }), pill('LOOKUP', r.kind, 'plain'))); card.appendChild(btn(T.open, () => openJob(id), 'sec')); openJob(id); break;
         case 'PART': card.appendChild(h('p', null, h('b', { text: id + ' ' }), pill('LOOKUP', r.kind, 'plain'))); card.appendChild(btn(T.open, () => openPart(id), 'sec')); openPart(id); break;
-        case 'FREE_GJ': card.appendChild(h('p', { class: 'scan-msg', text: fmt(T.scanFreeGj, { id }) })); card.appendChild(note(T.scanFreeHint));
+        case 'FREE_GJ': card.appendChild(h('p', { class: 'scan-msg', text: fmt(T.scanFreeGj, { id }) })); card.appendChild(note(has('stock.oldEntry') || has('receive') ? T.scanFreeHint : T.scanFreeNone));
           card.appendChild(h('div', { class: 'btns' }, has('stock.oldEntry') ? btn(T.optOldNoScan, () => oldNoScanDialog(id), 'sec') : null, has('receive') ? btn(T.optRecvNoScan, () => go('receive', 'laptop:' + id), 'sec') : null)); break;
         case 'FREE_RJ': card.appendChild(h('p', { class: 'scan-msg', text: fmt(T.scanFreeRj, { id }) })); card.appendChild(note(T.scanFreeHint));
           card.appendChild(h('div', { class: 'btns' }, has('job.create') ? btn(T.optJobNoScan, () => jobNoScanDialog(id), 'sec') : null)); break;
