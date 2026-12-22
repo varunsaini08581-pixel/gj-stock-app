@@ -115,7 +115,7 @@ const Net = (() => {
   /* Sends one logical request. Never throws; returns the server reply or {ok:false, code:'NET'}. */
   async function send(action, data, o) {
     o = Object.assign({}, o); o.rid = o.rid || crypto.randomUUID();
-    let skewDone = false, last = null;
+    let skewDone = false, last = null, copies = 0;
     for (let i = 0; ; i++) {
       let r = null;
       try { r = await once(action, data, o); } catch (e) { r = null; if (e && e.name === 'InvalidStateError') return { ok: false, code: 'STORAGE', msg: T.storageBlocked }; }
@@ -123,6 +123,9 @@ const Net = (() => {
         setOnline(true);
         if (typeof r.serverTime === 'number' && (r.code === 'TS_SKEW' || action === 'sys.time')) off = r.serverTime - Date.now();
         if (!r.ok && r.code === 'TS_SKEW' && !skewDone) { skewDone = true; i--; continue; }
+        /* 5.1.5: the browser sent this request twice by itself (dropped connection) and the reply of the first copy was lost: ask again as a new
+           request with the same request ID, so a save is never done twice and a screen is not left with "already received" */
+        if (!r.ok && r.code === 'REQ_REPLAY' && copies < 2) { copies++; i--; await sleep(500 * copies); continue; }
         if (!(r.ok === false && r.code === 'SYS_BUSY')) return r;
         last = r;
       }

@@ -248,6 +248,7 @@ function openApproval(id) {
 /* ---------- V20 alerts and incidents ---------- */
 function openRef(ref) { const s = String(ref || ''); if (/^GJ-/.test(s)) openLaptop(s); else if (/^RJ-/.test(s)) openJob(s); else if (/^AP-/.test(s) && has('approve')) openApproval(s); else if (/^PO-/.test(s) && has('po')) openPo(s); else if (/^PT-/.test(s)) openPart(s); else return false; return true; }
 const canOpenRef = ref => /^(GJ|RJ|AP|PO|PT)-/.test(String(ref || ''));
+const alTypeText = t => (/^[A-Z][A-Z_]{3,}$/.test(t || '') ? t.charAt(0) + t.slice(1).toLowerCase().replace(/_/g, ' ') : t);
 VIEWS.alerts = {
   title: T.alTitle, perm: () => has('dash'),
   render(root, arg) {
@@ -272,7 +273,7 @@ VIEWS.alerts = {
         filters: [{ k: 'status', l: T.apStatus, t: 'sel', o: opts('ALERT_STATUS'), ph: T.all, dflt: 'OPEN' }, { k: 'type', l: T.alType, t: 'code', cam: false, max: 30 }, { k: 'today', l: T.alToday, t: 'check' }, { k: 'mine', l: T.alMine, t: 'check' }], filterInit: { status: 'OPEN' },
         map: p => { if (p.today === 'Y') { p.from = todayISO(); p.to = todayISO(); } delete p.today; if (p.mine !== 'Y') delete p.mine; return p; },
         onData: r => { unread.hidden = !(r.unread > 0); unread.textContent = fmt(T.alUnread, { n: r.unread || 0 }); },
-        cols: [{ k: 'sel', l: '', act: true, noCsv: true, el: a => (a.status === 'OPEN' ? h('input', { type: 'checkbox', class: 'al-tick', 'aria-label': fmt(T.alTick, { id: a.alertId }), checked: sel.has(a.alertId), onchange: e => tick(a, e.currentTarget.checked) }) : null) }, { k: 'alertId', l: T.alId, main: true }, { k: 'severity', l: T.alSeverity, v: a => lbl('SEVERITY', a.severity), el: a => pill('SEVERITY', a.severity, a.severity === 'URGENT' ? 'bad' : (a.severity === 'INFO' ? 'plain' : 'warn')) }, { k: 'type', l: T.apType, v: a => (/^[A-Z][A-Z_]{3,}$/.test(a.type || '') ? a.type.charAt(0) + a.type.slice(1).toLowerCase().replace(/_/g, ' ') : a.type) }, { k: 'subject', l: T.alSubject, main: true, v: a => a.subject || a.text || '' },
+        cols: [{ k: 'sel', l: '', act: true, noCsv: true, el: a => (a.status === 'OPEN' ? h('input', { type: 'checkbox', class: 'al-tick', 'aria-label': fmt(T.alTick, { id: a.alertId }), checked: sel.has(a.alertId), onchange: e => tick(a, e.currentTarget.checked) }) : null) }, { k: 'alertId', l: T.alId, main: true }, { k: 'severity', l: T.alSeverity, v: a => lbl('SEVERITY', a.severity), el: a => pill('SEVERITY', a.severity, a.severity === 'URGENT' ? 'bad' : (a.severity === 'INFO' ? 'plain' : 'warn')) }, { k: 'type', l: T.apType, v: a => alTypeText(a.type) }, { k: 'subject', l: T.alSubject, main: true, v: a => a.subject || a.text || '' },
           { k: 'ref', l: T.apRef }, { k: 'at', l: T.cAt, v: a => a.at || a.firstSeen || '', fmt: fmtDT }, { k: 'lastSeen', l: T.alSeen, fmt: v => (v ? fmtDT(v) : '') }, { k: 'count', l: T.alCount, num: true }, { k: 'status', l: T.apStatus, v: a => lbl('ALERT_STATUS', a.status), el: a => pill('ALERT_STATUS', a.status, a.status === 'OPEN' ? 'warn' : 'good') }] });
       S.refresh = lv.reload;
       if (arg) { const want = arg; arg = ''; (async () => { const r = await api('alerts.list', { alertId: want, offset: 0, limit: 500 }); const a = r.ok ? (r.rows || []).find(x => x.alertId === want) : null; if (a) alertDialog(a); else notify(r.ok ? fmt(T.alNotFound, { id: want }) : r.msg, 'bad'); })(); }
@@ -294,7 +295,7 @@ VIEWS.alerts = {
 function alertDialog(a) {
   const m = openModal({ title: fmt(T.alCard, { id: a.alertId }) });
   m.body.appendChild(h('div', { class: 'chips' }, pill('SEVERITY', a.severity, a.severity === 'URGENT' ? 'bad' : 'warn'), pill('ALERT_STATUS', a.status, a.status === 'OPEN' ? 'warn' : 'good')));
-  m.body.appendChild(kv([[T.alSubject, a.subject || a.text], [T.apType, a.type], [T.apRef, a.ref], [T.cAt, fmtDT(a.at || a.firstSeen)], [T.alSeen, a.lastSeen ? fmtDT(a.lastSeen) : ''], [T.alCount, a.count != null ? String(a.count) : ''], [T.alAckBy, userName(a.ackBy)], [T.fNote, a.ackNote]].concat(Array.isArray(a.fields) ? a.fields.map(f => [f.label, f.text]) : (a.fields && typeof a.fields === 'object' ? recPairs(a.fields) : []))));
+  m.body.appendChild(kv([[T.alSubject, a.subject || a.text], [T.apType, alTypeText(a.type)], [T.apRef, a.ref], [T.cAt, fmtDT(a.at || a.firstSeen)], [T.alSeen, a.lastSeen ? fmtDT(a.lastSeen) : ''], [T.alCount, a.count != null ? String(a.count) : ''], [T.alAckBy, userName(a.ackBy)], [T.fNote, a.ackNote]].concat(Array.isArray(a.fields) ? a.fields.map(f => [f.label, f.text]) : (a.fields && typeof a.fields === 'object' ? recPairs(a.fields) : []))));
   if (canOpenRef(a.ref)) m.body.appendChild(h('div', { class: 'btns' }, btn(fmt(T.alOpenItem, { ref: a.ref }), () => { m.close(); openRef(a.ref); }, 'sec')));
   /* fix round 6 (R6diff-11): a scan from an unknown network - the owner adds the network here, the manager asks the owner */
   const netF = a.type === 'SCAN_OFFSITE' && Array.isArray(a.fields) ? a.fields.find(f => f.label === 'Network' && /^[A-Za-z0-9]{8,80}$/.test(String(f.text))) : null;

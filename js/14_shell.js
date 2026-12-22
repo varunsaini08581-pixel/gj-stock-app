@@ -2,13 +2,13 @@
 'use strict';
 Object.assign(T, {
   setupTitle: 'Setup incomplete', setupMsg: 'The server URL is missing in config.js.',
-  regTitle: 'Register this device', regIntro: 'You are registering this computer or phone for the first time. It will work only after the owner approves it.',
+  regTitle: 'Register this device', regIntro: 'You are registering this computer or phone for the first time. It will work only after the owner or the manager approves it.',
   regErased: 'This device is not registered (or its saved key was erased by the browser).', regGone: 'This device has been disabled or is no longer recognised. Please register it again.',
   regRejected: 'The request for this device was rejected or removed. You can register again.',
   regIos: 'Add GJ App to the Home Screen first, then register. (Share button → "Add to Home Screen", then open GJ App from the Home Screen.)',
   rescueCode: 'Rescue code (owner only)', rescueHint: 'Shown by rescueAdminDevice() in the script editor, e.g. AB2C-D3EF.',
   devName: 'Device name', devNamePh: 'e.g. Repair Desktop / Sales Counter', yourMobile: 'Your mobile number', yourPinL: 'Your PIN', register: 'Register',
-  pendTitle: 'Waiting for approval', pendMsg: 'The request has been sent to the owner. This device will work as soon as it is approved.', pairCode: 'Pairing code (the owner types this code when approving)',
+  pendTitle: 'Waiting for approval', pendMsg: 'The request has been sent to the owner and the manager. This device will work as soon as it is approved.', pairCode: 'Pairing code (needed when the request is approved)',
   checkStatus: 'Check status', stillPending: 'Still waiting for approval.', startFail: 'Could not reach the server. This device stays registered. Check the internet connection and try again.',
   loginTitle: 'Sign in', mobile: 'Mobile number', pin: 'PIN', signIn: 'Sign in',
   pinTitle: 'Change my PIN', pinForced: 'Set a new PIN', pinForcedMsg: 'You must set a new PIN before continuing. Do not share it with anyone.',
