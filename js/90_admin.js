@@ -127,7 +127,7 @@ VIEWS.settings = {
     viewHead(root, T.cfTitle, admin ? [btn(T.cfSendPm, summary('PM'), 'sec', { id: 'cfSendPm' }), btn(T.cfSendAm, summary('AM'), 'sec', { id: 'cfSendAm' }),
       btn(T.hlpSet, e => helpSettings(e.currentTarget), 'sec', { id: 'cfHelp' }),
       btn(T.cfNetwork, () => actionDialog({ title: T.cfNetworkTitle, action: 'admin.networkAdd', fields: [{ k: 'hash', l: T.cfNetworkHash, req: true, max: 80, wide: true }], ok: T.cfNetworkAdded, refresh: false }), 'sec')] : null);
-    const show = (s, v) => (Array.isArray(v) ? (s.type === 'USERS' ? v.map(userName).join(', ') : v.join(', ')) : (s.type === 'YN' ? lbl('YN', v) : (s.type === 'MONEY' && v !== '' && v != null ? money(v) : (s.type === 'USERS' ? String(v || '').split(',').filter(Boolean).map(x => userName(x.trim())).join(', ') : String(v == null ? '' : v)))));
+    const show = (s, v) => (s.key === 'List Part Types' ? (Array.isArray(v) ? v : String(v || '').split(',')).map(x => lbl('PART_TYPE', String(x).trim())).filter(Boolean).join(', ') : Array.isArray(v) ? (s.type === 'USERS' ? v.map(userName).join(', ') : v.join(', ')) : (s.type === 'YN' ? lbl('YN', v) : (s.type === 'MONEY' && v !== '' && v != null ? money(v) : (s.type === 'USERS' ? String(v || '').split(',').filter(Boolean).map(x => userName(x.trim())).join(', ') : String(v == null ? '' : v)))));
     S.refresh = load(root, 'admin.config', {}, (r, box) => {
       const all = r.settings || []; if (!all.length) { box.appendChild(h('p', { class: 'empty', text: T.cfEmpty })); return; }
       const groups = {}; all.forEach(s => { const g = s.group || T.cfGeneral; (groups[g] = groups[g] || []).push(s); });
