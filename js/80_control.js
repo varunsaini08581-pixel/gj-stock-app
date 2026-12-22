@@ -42,6 +42,7 @@ Object.assign(T, { apAllowScope: 'Who may sign in on this device', apAllowAll: '
   apAllowNoList: 'The staff list could not be loaded, so nobody can be ticked. Reload the page, or choose "All staff" if that is what you want.' });
 Object.assign(T, {
   apTitle: 'Approvals', apEmpty: 'Nothing is waiting for approval.', apId: 'Request', apType: 'Type', apRef: 'Reference', apSummary: 'Summary', apBy: 'Requested by', apAge: 'Waiting (working hours)', apDown: 'Downgrade', apDownHint: 'Shows a downgrade — open it individually',
+  apOneLogin: 'One {kind} per person: when you approve this one, the earlier {kind} of {name} stops working by itself.', apOnePd: 'pendrive', apOneWeb: 'GJ App login',
   apPendriveCheck: 'Compare the pairing code and the USB serial with the screen of the pendrive in front of you.', apOwn: 'Waiting for the owner', apOwnerOnly: 'Only the owner can decide', apSelect: 'Select', apApproveSel: 'Approve selected', apSelNone: 'Tick the requests to approve.', apSelOld: 'Select all old stock', apSelOldDone: '{n} old-stock entries selected. Press "Approve selected" and enter your PIN once.', apSelPart: 'Select all parts without PO', apSelPartDone: '{n} parts without PO selected. Press "Approve selected", type the cost of each part and enter your PIN once.', apPartRate: 'Cost of {ref} ({what})', apBulkTitle: 'Approve {n} selected requests', apBulkDone: '{ok} approved, {bad} not approved.',
   apCard: 'Request {id}', apRecord: 'Record', apWhat: 'What happened', apTodo: 'What to do:', apTech: 'For checking (serial numbers and details)', apDiff: 'Differences', apDiffItem: 'Item', apDiffDir: 'Direction', apDiffFrom: 'Before', apDiffTo: 'Now', apSnap: 'Hardware: last accepted and this scan', apSnapField: 'Field', apLatest: 'Last accepted', apCandidate: 'This scan',
   apPhotos: 'Photos', apPhotoMissing: 'Photo missing', apPhotoOk: 'Photo on file', apRates: 'Reference rates of this model', apAvg: 'Average purchase rate', apLast: 'Last purchase rate', apInputs: 'To be filled in by the approver', apOutcome: 'What happens to the laptop',
@@ -175,6 +176,7 @@ function openApproval(id) {
     if (a.plain && (a.plain.lines || []).length) box.appendChild(h('div', { class: 'card plain-card', id: 'apPlain' }, h('h3', { text: T.apWhat }), h('ul', { class: 'plain-list' }, a.plain.lines.map(t => h('li', { text: t }))), a.plain.todo ? h('p', { class: 'plain-todo' }, h('b', { text: T.apTodo + ' ' }), a.plain.todo) : null));
     if (d.record && Object.keys(d.record).length) box.appendChild(h('div', { class: 'card' }, h('h3', { text: T.apRecord }), kv(recPairs(d.record))));
     if (d.exchange) box.appendChild(h('div', { class: 'card' }, h('h3', { text: T.apExchange }), kv(recPairs(d.exchange))));
+    if (a.type === 'DEVICE' && (a.device || {}).staffId) box.appendChild(note(fmt(T.apOneLogin, { name: a.device.requestedBy, kind: a.device.kind === 'PENDRIVE' ? T.apOnePd : T.apOneWeb }), 'info'));
     if (d.pendriveCheck) box.appendChild(note(T.apPendriveCheck, 'warn'));
     if (d.request && Object.keys(d.request).length) box.appendChild(h('div', { class: 'card', id: 'apRequest' }, h('h3', { text: T.apRequest }), kv(recPairs(d.request))));
     /* R89: the technical comparison (serials, slots, codes) is folded away under "For checking" */
@@ -202,7 +204,7 @@ function openApproval(id) {
       return; }
     if (!can) { box.appendChild(note(isMine(a.by) ? T.apOwn : T.apOwnerOnly, 'warn')); box.appendChild(h('div', { class: 'btns' }, btn(T.apApprove, null, '', { disabled: true }), btn(T.apReject, null, 'sec', { disabled: true }))); return; }
     const needOutcome = (d.outcomes && d.outcomes.length) || STOCK_OUTCOME_TYPES.indexOf(a.type) >= 0, outcomes = d.outcomes && d.outcomes.length ? d.outcomes : ['ACCEPT', 'RETURN_TO_DEALER', 'VOID'];
-    const inputs = (d.inputs || []).map(x => (typeof x === 'string' ? { name: x, required: true } : x)), init = d.values || {};
+    const inputs = (d.inputs || []).map(x => (typeof x === 'string' ? { name: x, required: true } : x)), staffDev = a.type === 'DEVICE' ? String((a.device || {}).staffId || '') : '', init = staffDev ? Object.assign({ allowedUsers: [staffDev] }, d.values) : d.values || {}; /* 5.1.6: one login + one pendrive per person */
     const inF = x => { const l = x.label || lbl('APPR_INPUT', x.name), req = x.required !== false && x.required !== 'N', base = { k: x.name, l, req };
       if (needOutcome && x.name !== 'pairCode') base.show = v => !v.outcome || v.outcome === 'ACCEPT';
       switch (x.name) {
@@ -218,7 +220,8 @@ function openApproval(id) {
         case 'extrasBack': return Object.assign(base, { t: 'sel', wide: true, l: Array.isArray(d.extras) && d.extras.length ? l + ': ' + d.extras.map(e => e.item + (Number(e.qty) > 1 ? ' x' + e.qty : '')).join(', ') : l, o: [{ v: 'Y', t: T.yes }, { v: 'N', t: T.no }] }); /* R54A-04 */
         case 'pairCode': return Object.assign(base, { t: 'code', cam: false, max: 6 }); case 'replaceDeviceId': return Object.assign(base, { t: 'sel', req: false, ph: T.apNoReplace, o: (d.replaceable || []).map(v => ({ v: v.deviceId, t: v.label })) });
         /* round 32: "Users allowed" comes with a required choice: all staff, or only the people ticked (then at least one is required) */
-        case 'allowedUsers': return [{ k: 'allowScope', l: T.apAllowScope, t: 'sel', req: true, placeholder: true, wide: true, o: [{ v: 'ALL', t: T.apAllowAll }, { v: 'LIST', t: T.apAllowList }] },
+        case 'allowedUsers': if (staffDev) return Object.assign(base, { t: 'multi', req: true, o: () => { const u = userOpts(); return u.length ? u : [{ v: staffDev, t: a.device.requestedBy }]; } });
+          return [{ k: 'allowScope', l: T.apAllowScope, t: 'sel', req: true, placeholder: true, wide: true, o: [{ v: 'ALL', t: T.apAllowAll }, { v: 'LIST', t: T.apAllowList }] },
           Object.assign(base, { t: 'multi', req: true, o: () => userOpts(), show: v => v.allowScope === 'LIST' })]; default: return Object.assign(base, { max: 60 });
       } };
     const F = mkForm((needOutcome ? [{ k: 'outcome', l: T.apOutcome, t: 'sel', req: true, placeholder: true, o: opts('OUTCOME', outcomes), wide: true }] : []).concat([].concat.apply([], inputs.map(inF)), [{ k: 'note', l: T.apNote, t: 'area', max: 300 }, { k: 'pin', l: T.yourPin, t: 'pin', req: true }]), init);
