@@ -1,7 +1,7 @@
 /* GJ App v4 — V13 jobs, D5 job card, D6 job status view, new job without scan, quick service. */
 'use strict';
 Object.assign(T, {
-  jbTitle: 'Repair jobs', jbNoSlipF: 'Only slip not sent', jbSlipsHelp: 'These open jobs have no slip sent to the customer yet. For each: tap the job → Intake slip → send it on WhatsApp (or print it). If the customer already got it on paper, press "Slip given". The counter / sales staff or Aakash sir do this - the Repair team has no slip button.', jbSearch: 'RJ / name / mobile / model', jbOpenOnly: 'Open jobs', jbTech: 'Technician', jbEmpty: 'No jobs match.', jbNew: 'New job without scan', jbQuick: 'Quick service', jbId: 'Job', jbCreated: 'Received on', jbPromised: 'Promised date',
+  jbTitle: 'Repair jobs', jbNoSlipF: 'Only slip not sent', jbSlipsHelp: 'These open jobs have no slip sent to the customer yet. For each: tap the job → Intake slip → send it on WhatsApp (or print it). If the customer already got it on paper, press "Mark slip as sent". Repair, Sales and Aakash sir can all do this. "Download slip (PDF)" saves the slip so you can send it to the customer yourself.', jbSearch: 'RJ / name / mobile / model', jbOpenOnly: 'Open jobs', jbTech: 'Technician', jbEmpty: 'No jobs match.', jbNew: 'New job without scan', jbQuick: 'Quick service', jbId: 'Job', jbCreated: 'Received on', jbPromised: 'Promised date',
   jbReady: 'Ready on', jbDue: 'Amount due', jbProblem: 'Problem', jbCard: 'Job {id}', jbCreatedBy: 'Received by', jbCategory: 'Category', jbWhatsapp: 'WhatsApp', jbNoWhatsapp: 'no WhatsApp', jbProblemText: 'What the customer reported',
   jbReceivedWith: 'Received with', jbReceivedOther: 'Other items received', jbCondition: 'Condition (scratches / damage)', jbEstimate: 'Estimate', jbAbandon: 'Close as abandoned', jbAbandonTitle: 'Close job {id} as abandoned', jbAbandonIntro: 'Only when the customer has not come for the laptop for the set number of days (default 90) despite notices. The owner or the manager decides.', jbAbandonOutcome: 'What happens to the laptop', jbAbandonReason: 'Notices sent and reason', jbAbandonAmount: 'Amount received for the laptop', jbAbandonPay: 'Payment mode', jbAbandonMoney: 'The money is booked in the day close of the day it is approved (line "Abandoned laptops sold").', jbAbandonAsked: 'Sent for approval.', jbAbandoned: 'Job closed as abandoned.', jbLineRemoveAsk: 'Remove the line "{text}" from this job? A removed customer part is no longer an explanation at the delivery scan.', jbAdvance: 'Advance', jbAdvMode: 'Advance payment mode', jbPassword: 'Device password',
   jbIntake: 'Intake', jbDelScan: 'Delivery scan', jbFinal: 'Final amount', jbAwaiting: 'Cancelled — laptop waiting to be returned to the customer', jbComeback: 'Comeback of {id}', jbSlipNotSent: 'Slip not sent — ask the counter.', jbSlipSent: 'Slip sent',
@@ -107,7 +107,7 @@ function drawJob(box, j, m) {
     };
     const mailBtn = btn(T.jbMailBtn, () => actionDialog({ title: T.jbMailBtn, action: 'job.mailSlip', submit: T.jbMailSend, init: { email: j.email || (j.intake || {}).email || '' }, fields: [{ k: 'email', l: T.jbEmail, t: 'email', req: true, wide: true }],
       build: v => ({ id: j.id, email: v.email }), ok: r => (r.mailed === 'Y' ? fmt(T.jbMailedTo, { email: r.email }) : fmt(T.jbMailNot, { why: r.mailWhy || '' })), after: () => refresh() }), 'sec', { id: 'jobMail' });
-    box.appendChild(h('div', { class: 'card' }, h('h3', { text: T.jbSlips }), !(j.email || (j.intake || {}).email) ? note(T.jbNoEmail, 'warn') : null, h('p', { class: 'hint', text: yes(j.slipSent) ? T.jbSlipSent : '' }), h('div', { class: 'btns' }, mailBtn, btn(T.jbSlipPdf, e => slipPdf(e.currentTarget, j, 'INTAKE'), '', { id: 'slipPdf' }), btn(T.jbSlipIntake, e => slip(e.currentTarget, 'INTAKE'), 'sec', { id: 'slipIntake' }), j.status === 'READY' ? btn(T.jbSlipReady, e => slip(e.currentTarget, 'READY'), 'sec', { id: 'slipReady' }) : null)));
+    box.appendChild(h('div', { class: 'card' }, h('h3', { text: T.jbSlips }), !(j.email || (j.intake || {}).email) ? note(T.jbNoEmail, 'warn') : null, h('p', { class: 'hint', text: yes(j.slipSent) ? T.jbSlipSent : '' }), h('div', { class: 'btns' }, btn(T.jbSlipDl, e => slipDownload(e.currentTarget, j, 'INTAKE'), '', { id: 'slipDl' }), mailBtn, btn(T.jbSlipPdf, e => slipPdf(e.currentTarget, j, 'INTAKE'), 'sec', { id: 'slipPdf' }), btn(T.jbSlipIntake, e => slip(e.currentTarget, 'INTAKE'), 'sec', { id: 'slipIntake' }), j.status === 'READY' ? btn(T.jbSlipReady, e => slip(e.currentTarget, 'READY'), 'sec', { id: 'slipReady' }) : null)));
   } else if (full && open && !yes(j.slipSent)) box.appendChild(note(T.jbSlipNotSent, 'warn'));
   if (full) {
     box.appendChild(h('div', { class: 'sect' }, h('h3', { text: T.jbEstimates }), canEdit && open ? btn(T.jbEstAdd, () => actionDialog({ title: T.jbEstAdd, action: 'job.estimate', fields: [{ k: 'amount', l: T.jbEstAmount, t: 'money', req: true, min: 0 }, { k: 'customerApproved', l: T.jbEstApproved, t: 'check' }, { k: 'how', l: T.jbEstHow, max: 120, wide: true }], build: v => Object.assign({ id: j.id }, v) }), 'sec sm', { id: 'estAdd' }) : null));
@@ -198,7 +198,7 @@ function quickDialog() {
 
 /* ---------- round 92 (owner 2 Dec 2026): the full job card, payments, calls, complaints, PDF slip, technician's month ---------- */
 Object.assign(T, {
-  jbPayCol: 'Payment', jbCondOther: 'Condition / other damage (write it)', jbCondNeed: 'Tick the body condition or write the damage.', jbSlipPdf: 'Job slip PDF + WhatsApp',
+  jbPayCol: 'Payment', jbCondOther: 'Condition / other damage (write it)', jbCondNeed: 'Tick the body condition or write the damage.', jbSlipPdf: 'Job slip PDF + WhatsApp', jbSlipDl: 'Download slip (PDF)', jbSlipDlTitle: 'Slip downloaded', jbSlipDlText: '{name} is in the Downloads of this device. Send it to the customer on WhatsApp, then press "Mark slip as sent".', jbSlipDlWa: 'Open customer\'s WhatsApp',
   jbPayTitle: 'Payment', jbPayAdd: 'Add payment', jbPayAmount: 'Amount received', jbPayMode: 'Paid by', jbPayNote: 'Note', jbPayDone: 'Payment recorded.', jbPayBalance: '{amount} still to pay',
   jbPayRule: '100% advance of the estimate is mandatory. If you go ahead without it, the owner gets an alert.', jbPayments: 'Payments after intake', jbIntakeAdv: 'Advance at intake',
   jbIntakeTitle: 'Job card details', jbIntakeEdit: 'Edit job card details', jbIntakeSaved: 'Details saved.',
@@ -280,17 +280,33 @@ function callsCard(j, open) {
   c.appendChild(b);
   return c;
 }
+/* saves the PDF the server made on this device; false when the browser could not */
+function savePdf(r, id) {
+  try {
+    const bin = atob(r.pdf), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })), a = h('a', { href: url, download: r.name || (id + '.pdf') });
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); return true;
+  } catch (e) { notify(String(e && e.message || e), 'bad'); return false; }
+}
 /* the job slip as a PDF: downloaded, and WhatsApp opened on the customer's chat with the message (the PDF is attached by hand: WhatsApp lets no page attach a file) */
 async function slipPdf(b, j, kind) {
   b.disabled = true; const r = await api('job.slipPdf', { id: j.id, kind }); b.disabled = false;
   if (!r.ok) { notify(r.msg, 'bad'); return; }
-  try {
-    const bin = atob(r.pdf), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    const url = URL.createObjectURL(new Blob([u8], { type: 'application/pdf' })), a = h('a', { href: url, download: r.name || (j.id + '.pdf') });
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
-  } catch (e) { notify(String(e && e.message || e), 'bad'); return; }
+  if (!savePdf(r, j.id)) return;
   if (r.waLink && /^https:\/\/wa\.me\//.test(r.waLink)) { window.open(r.waLink, '_blank', 'noopener'); if (kind === 'INTAKE' && !yes(j.slipSent)) api('job.slipSent', { id: j.id, via: 'WHATSAPP' }); }
   notify(T.jbPdfReady, 'ok');
+}
+/* owner 24 Dec 2026: only the download (Repair team sends the PDF from its own WhatsApp). A download alone does not mark the slip as sent: the
+   person opens the customer's chat here, or presses "Mark slip as sent" after sending it. */
+async function slipDownload(b, j, kind) {
+  b.disabled = true; const r = await api('job.slipPdf', { id: j.id, kind }); b.disabled = false;
+  if (!r.ok) { notify(r.msg, 'bad'); return; }
+  if (!savePdf(r, j.id)) return;
+  const m = openModal({ title: T.jbSlipDlTitle }); m.body.appendChild(note(fmt(T.jbSlipDlText, { name: r.name || (j.id + '.pdf') }), 'ok'));
+  let marked = yes(j.slipSent);
+  const wa = r.waLink && /^https:\/\/wa\.me\//.test(r.waLink) ? h('a', { class: 'btn good', id: 'slipDlWa', target: '_blank', rel: 'noopener noreferrer', href: r.waLink, text: T.jbSlipDlWa }) : null;
+  if (wa) wa.addEventListener('click', () => { if (marked) return; marked = true; api('job.slipSent', { id: j.id, via: 'WHATSAPP' }).then(x => { if (x && x.ok) { j.slipSent = 'Y'; notify(T.jbSlipMarkedAuto, 'ok'); } else marked = false; }); });
+  append(m.foot, h('div', { class: 'foot-btns' }, wa, marked ? null : btn(T.jbSlipMark, async e => { const x = await runAction(e.currentTarget, 'job.slipSent', { id: j.id }, { ok: T.jbSlipMarked }); if (x.ok) { j.slipSent = 'Y'; m.close(); } }, 'sec', { id: 'slipDlMark' }), btn(T.close, () => m.close(), 'sec')));
 }
 function techMonthDialog() {
   const m = openModal({ title: T.tmTitle, full: true }), now = new Date(), months = [];
