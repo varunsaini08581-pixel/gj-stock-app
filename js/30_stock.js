@@ -113,6 +113,9 @@ function drawLaptop(box, r, m) {
       if (sender || isMgr()) add(T.bCancelHand, e => runAction(e.currentTarget, 'handover.cancel', { id: it.id }, { ok: T.hcDone }));
     } else if (inShop && mine && unscannable(it)) { const to = it.location === 'SALES' ? 'REPAIR' : 'SALES'; add(fmt(T.bHandTo, { to: lbl('SECTION', to) }), () => sendDialog(it, to)); }
   }
+  /* round 147: one tap to Repair; back to Sales is done with the pendrive scan */
+  if (yes(L().directMove) && has('stock.status') && active && it.location === 'SALES' && !it.transit && mine && ['READY', 'UNDER_CHECK'].indexOf(it.status) >= 0) add(T.bMoveRepair, () => actionDialog({ title: fmt(T.mrTitle, { id: it.id }), intro: T.mrIntro, action: 'stock.setStatus', submit: T.bMoveRepair, fields: [{ k: 'text', l: T.mrText, t: 'area', req: true, max: 200, wide: true }], build: v => ({ id: it.id, status: 'NEEDS_REPAIR', text: v.text }), ok: T.stMoved }), '');
+  if (it.state === 'SOLD' && has('sale.create')) add(T.rxTitle, () => { m.close(); go('replace', it.id); });
   /* owner 1 Dec: a laptop that does not power on can be sent outside from the app (the pendrive cannot run on it) */
   if (has('outside') && active && !unscannable(it) && !it.outside && !it.transit && inShop && mine) add(T.bOutsideDead, () => outsideSendDialog(it.id, { dealerId: it.dealerId, dead: true }));
   if (has('outside') && active && unscannable(it)) {
@@ -147,7 +150,7 @@ function drawLaptop(box, r, m) {
   add(T.bStickerMissing, () => stickerMissingDialog(it.id));
   /* owner 9 Dec: fit / pull a part straight from the laptop card (sales: laptops of the Sales section) */
   if (has('parts') && active && inShop && (mine || it.location === 'SALES' || has('approve'))) { add(T.jbFit, () => fitPartDialog(it.id)); add(T.jbPull, () => pullPartDialog(it.id)); }
-  box.appendChild(splitActions(A, [T.bQuickOk, T.bAccept, T.bAcceptDead, T.bSell, T.bReserve, T.bStatus, T.jbFit, T.bEdit]));
+  box.appendChild(splitActions(A, [T.bQuickOk, T.bAccept, T.bAcceptDead, T.bSell, T.bReserve, T.bMoveRepair, T.bStatus, T.jbFit, T.bEdit]));
   if (active && !unscannable(it) && (has('handover') || has('outside'))) box.appendChild(h('p', { class: 'hint pendrive-hint', text: T.handPendrive }));
   if ((r.approvals || []).length) { box.appendChild(h('h3', { text: T.openApprovals })); box.appendChild(simpleTable([{ k: 'id', l: T.cRef, main: true }, { k: 'type', l: T.cType, fmt: v => lbl('APPR_TYPE', v) }, { k: 'by', l: T.cBy, fmt: userName }, { k: 'at', l: T.cAt, fmt: fmtDT }], r.approvals, has('approve') ? { onRow: a => { closeAllModals(); go('approvals', a.id); } } : {})); }
   box.appendChild(h('h3', { text: T.partsFitted }));
@@ -176,14 +179,14 @@ function statusDialog(it) {
   if (!targets.length) { notify(it.status === 'RESERVED' ? T.stReservedFirst : T.stNone, 'bad'); return; }
   const needText = v => v.status === 'NEEDS_REPAIR' || v.status === 'DEALER_RETURN';
   const undoDr = v => it.status === 'DEALER_RETURN' && v.status === 'UNDER_CHECK';
-  const hand = note(T.stHandover, 'warn'); hand.hidden = true;
+  const hand = note(yes(L().directMove) ? T.stMoveNow : T.stHandover, 'warn'); hand.hidden = true;
   const m = actionDialog({ title: fmt(T.stTitle, { id: it.id }), action: 'stock.setStatus', disableUntilChanged: true,
     fields: [{ k: 'cur', l: T.fStatus, t: 'static', dflt: lbl('STATUS', it.status) }, { k: 'status', l: T.stNew, t: 'sel', req: true, placeholder: true, o: opts('STATUS', targets) },
       { k: 'text', l: T.stText, t: 'area', max: 200, req: true, show: needText }, { k: 'userId', l: T.stUser + ' (optional)', t: 'sel', o: () => userOpts(), show: v => v.status === 'SHOP_USE' },
       { k: 'purpose', l: T.stPurpose, req: true, show: v => v.status === 'SHOP_USE' }, { k: 'until', l: T.stUntil + ' (optional)', t: 'date', show: v => v.status === 'SHOP_USE' },
       { k: 'pin', l: T.yourPin, t: 'pin', req: true, show: undoDr, hint: T.stUndoPin }],
     build: v => { const d = { id: it.id, status: v.status }; if (v.text) d.text = v.text; if (undoDr(v)) d.pin = v.pin; /* review F2: undoing a return to dealer is an override */ if (v.status === 'SHOP_USE') d.shopUse = { userId: v.userId, purpose: v.purpose, until: v.until }; return d; },
-    ok: r => (r.approvalId ? T.sentForApproval : (r.handoverStarted === 'Y' || r.handoverStarted === true ? T.stSavedHand : T.stSaved)),
+    ok: r => (r.approvalId ? T.sentForApproval : (r.handoverStarted === 'DONE' ? T.stMoved : r.handoverStarted === 'Y' || r.handoverStarted === true ? T.stSavedHand : T.stSaved)),
     extra: (body, F) => { body.appendChild(hand); F.el.addEventListener('change', () => { hand.hidden = !(it.location === 'SALES' && needText(F.all())); }); } });
   return m;
 }

@@ -133,7 +133,7 @@ const Net = (() => {
       await sleep(cfg.retryMs[i]);
     }
     if (last) return last;
-    setOnline(false);
+    setOnline(false); ErrQ.add('NET', action, 'No answer from the server'); /* round 147 */
     return { ok: false, code: 'NET', msg: T.netFail };
   }
   async function syncTime() { const r = await send('sys.time', {}, { unsigned: true }); return !!(r && r.ok); }
@@ -221,11 +221,11 @@ const isMgr = () => role() === 'ADMIN' || role() === 'MANAGER';
 const isMgrEff = () => isMgr() || !!(S.me && S.me.acting);
 /* Lists from meta.lists (always an object, so views never crash when it failed to load). */
 function L() { return S.lists || { brands: [], ramGb: [], storage: [], partTypes: [], specs: {}, problems: [], outsideReasons: [], custWarrantyDays: [], kit: [], accItems: [], users: [], partners: [], dealers: [], config: {} }; }
-const userName = id => { const u = (L().users || []).find(x => x.userId === id); return u ? u.name : (id || ''); };
+const userName = id => { if (String(id || '').slice(0, 2) === 'X:') return String(id).slice(2); const u = (L().users || []).find(x => x.userId === id); return u ? u.name : (id || ''); };
 const userOpts = filter => (L().users || []).filter(u => !filter || filter(u)).map(u => ({ v: u.userId, t: u.name + ' (' + lbl('ROLE', u.role) + ')' }));
 /* owner 9 Dec: salesperson list + every pair of sales staff ("Neha + Vikas") for a laptop two people sold together */
 const spOpts = () => { const one = userOpts(u => u.role !== 'REPAIR'), ss = (L().users || []).filter(u => u.role === 'SALES'), pairs = [];
   for (let i = 0; i < ss.length; i++) for (let j = i + 1; j < ss.length; j++) pairs.push({ v: ss[i].userId + '+' + ss[j].userId, t: ss[i].name + ' + ' + ss[j].name + ' (sold together)' });
-  return one.concat(pairs); };
+  return one.concat((L().outSellers || []).map(n => ({ v: 'X:' + n, t: n + ' (Delivery)' })), pairs); };
 const spJoin = (a, b) => (b ? a + '+' + b : (a || ''));
 const spSplit = v => { const x = String(v || '').split('+'); return { salespersonId: x[0] || '', coSalespersonId: x[1] || '' }; };

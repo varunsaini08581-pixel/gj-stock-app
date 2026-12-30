@@ -50,7 +50,7 @@ function slipDialog(title, text, mobile, extra) {
 VIEWS.sell = {
   title: T.seTitle, perm: () => has('sale.create'),
   render(root, arg) {
-    viewHead(root, T.seTitle, [has('exchange.entry') || has('exchange.value') ? btn(T.tExchange, () => go('exchanges'), 'sec') : null]); /* R89: exchanges live under Sell */
+    viewHead(root, T.seTitle, [btn(T.rxTitle, () => go('replace'), 'sec', { id: 'goReplace' }), has('exchange.entry') || has('exchange.value') ? btn(T.tExchange, () => go('exchanges'), 'sec') : null]); /* R89: exchanges live under Sell */
     if (needLists(root)) return;   /* R31C-07: never a sale without its kit / salesperson because the lists failed to load */
     /* R46A-02: "Sell" on a reservation / sale request carries its customer and mobile, and for a sale request also the agreed price and the
        staff member who asked (the salesperson of the sale). Taken once, only for the laptop it was set for. */
@@ -94,7 +94,7 @@ VIEWS.sell = {
       mgr ? { k: 'amountReceived', l: T.seReceived, t: 'money', hint: T.seReceivedHint } : null, mgr ? { k: 'dueDate', l: T.seDueDate, t: 'date', show: v => v.amountReceived != null && v.amountReceived !== '' } : null,
       { t: 'sec', l: T.secKit }, { k: 'kit', l: T.seKit, t: 'multi', o: () => (L().kit || []).map(k => (typeof k === 'object' ? { v: k.itemId, t: k.item || accName(k.itemId) } : { v: k, t: accName(k) })), dflt: (L().kit || []).map(k => (typeof k === 'object' ? k.itemId : k)) },
       { k: 'exchange', l: T.seExchange, t: 'check' }, { k: 'exCustomer', l: T.seExCustomer, max: 60, show: v => v.exchange === 'Y', hint: T.seExNote }, has('exchange.value') ? { k: 'exValue', l: T.seExValue, t: 'money', min: 1, show: v => v.exchange === 'Y', hint: T.seExValueHint } : null, { k: 'pickupLater', l: T.sePickup, t: 'check' },
-      { k: 'replacementFor', l: T.seReplFor, t: 'code', sticker: 'GJ', cam: false }, { t: 'sec', l: T.secConfirm }, mgr ? { k: 'overrideReason', l: T.seOverride, max: 200, wide: true } : null, { k: 'pin', l: T.yourPin, t: 'pin', req: true, noFp: !isMgr() }].filter(Boolean), preInit);
+      { k: 'replacementFor', l: T.seReplFor, t: 'code', sticker: 'GJ', cam: false }, { t: 'sec', l: T.secConfirm }, mgr ? { k: 'overrideReason', l: T.seOverride, max: 200, wide: true } : (Number(L().staffScanHours) > 24 ? { k: 'overrideReason', l: fmt(T.seOldScan, { n: Math.round(Number(L().staffScanHours) / 24) }), max: 200, wide: true } : null), { k: 'pin', l: T.yourPin, t: 'pin', req: true, noFp: !isMgr() }].filter(Boolean), preInit);
     F.el.addEventListener('input', () => { S.dirty = true; });
     /* R37B-04: "Sale date" was filled once, when the screen was drawn - a Sell screen left open overnight (the lock keeps the screen) booked
        the next morning's sale on yesterday. dateDay = the day on which the box was last set (by the screen or by the person). When the
@@ -140,9 +140,9 @@ VIEWS.sell = {
       if (r.cancelled) return;
       if (!r.ok) { F.clearErr(); if (r.field) F.mark(r.field, ''); if (r.code === 'AUTH_PIN_WRONG') F.mark('pin', '');
         /* owner 27 Nov: an old scan, a hold or a repeated bill number blocks the sale until the owner / manager writes why it is sold anyway - say so and point at the box */
-        const ovBox = mgr && ['SALE_SCAN_OLD', 'ON_HOLD', 'BILL_DUPLICATE'].indexOf(r.code) >= 0 && !v.overrideReason;
+        const ovBox = (mgr ? ['SALE_SCAN_OLD', 'ON_HOLD', 'BILL_DUPLICATE'].indexOf(r.code) >= 0 : r.code === 'SALE_SCAN_OLD' && !!F.f.overrideReason) && !v.overrideReason;
         if (ovBox) { F.mark('overrideReason', T.seOvNeedHint); const w = F.f.overrideReason && F.f.overrideReason.wrap; if (w && w.scrollIntoView) { try { w.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { /* ignore */ } } }
-        fail(r.approvalId ? r.msg + ' ' + T.sentForApproval : (ovBox ? r.msg + ' ' + T.seOvNeed : r.msg)); return; }
+        fail(r.approvalId ? r.msg + ' ' + T.sentForApproval : (ovBox && mgr ? r.msg + ' ' + T.seOvNeed : r.msg)); return; }
       S.dirty = false;
       if (r.approvalId && !(r.saleIds || []).length) { notify(T.seSentApproval, 'warn'); renderRoute(); return; }   /* below the minimum price: request sent for approval, nothing sold */
       const till = addDays(v.saleDate, Number(v.warrantyDays)), kitNames = (v.kit || []).map(accName).join(', ');

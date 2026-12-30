@@ -416,4 +416,5 @@ function showChangePin(forced) {
 VIEWS.pin = { title: T.pinTitle, render: () => { showChangePin(false); } };
 
 window.addEventListener('error', e => { if (e && e.message && !/ResizeObserver/.test(e.message)) notify(T.errUnexpected, 'bad'); });
-window.addEventListener('unhandledrejection', () => notify(T.errUnexpected, 'bad'));
+window.addEventListener('unhandledrejection', e => { notify(T.errUnexpected, 'bad'); ErrQ.add('PAGE', S.route.view, e && e.reason ? (e.reason.message || e.reason) : ''); });
+window.addEventListener('error', e => { if (e && e.message) ErrQ.add('PAGE', S.route.view, e.message + ' @' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '')); });
