@@ -42,7 +42,7 @@ VIEWS.count = {
       });
       const sec = S.me.section || 'SALES';
       box.appendChild(h('div', { class: 'card' }, h('h2', { text: T.ctOther }), yes(r.accessoryDue) ? note(T.ctAccessoryDue, 'warn') : null, h('div', { class: 'btns' }, btn(T.ctAccessory, e => startKind(e.currentTarget, sec, 'ACCESSORY'), 'sec', { id: 'ctAccessory' }),
-        isMgr() || role() === 'REPAIR' ? btn(T.ctParts, e => startKind(e.currentTarget, 'REPAIR', 'PARTS'), 'sec', { id: 'ctParts' }) : null, has('dash') ? btn(T.rpCountHist, () => go('reports', 'countHistory'), 'sec') : null)));
+        isMgr() || role() === 'REPAIR' ? btn(T.ctParts, e => startKind(e.currentTarget, 'REPAIR', 'PARTS'), 'sec', { id: 'ctParts' }) : null, has('dash') ? btn(T.cdTitle, () => go('countdiff'), 'sec', { id: 'ctDiffs' }) : null, has('dash') ? btn(T.rpCountHist, () => go('reports', 'countHistory'), 'sec') : null)));
       if (arg === 'ACCESSORY') { const b = $('#ctAccessory', box); if (b) b.focus(); }
     });
   }
@@ -139,14 +139,21 @@ document.addEventListener('keydown', e => { if (S.keys) S.keys(e); });
 function countResult(root, c, r) {
   root.appendChild(h('div', { class: 'vhead' }, h('h1', { text: fmt(T.ctResultTitle, { section: lbl('SECTION', c.section) }) })));
   const missing = r.missing || [], extra = r.extra || [], unknown = r.unknown || [], selects = {};
+  /* round 148 (owner 30 Dec 2026): a few words for every missing laptop, a reason for every extra one. What was said in the count before is
+     filled in, so the same words are not typed every day. */
+  const daily = c.kind === 'DAILY', prev = r.prev || {}, says = {};
+  const infoEl = x => { const p = prev[x.id]; return h('span', null, x.info || '', p ? h('span', { class: 'pill bad', text: fmt(T.ctSame, { n: p.n, date: fmtDate(p.since) }) }) : null); };
+  const reasonEl = (x, g) => { const s = h('select', { 'aria-label': T.ctReason + ' ' + x.id }); s.appendChild(h('option', { value: '', text: T.select })); opts(g).forEach(o => s.appendChild(h('option', { value: o.v, text: o.t }))); if (prev[x.id] && prev[x.id].reason) s.value = prev[x.id].reason; selects[x.id] = s; return s; };
+  const noteEl = x => { if (!daily) return null; const i = h('input', { type: 'text', 'aria-label': T.ctSay + ' ' + x.id, maxlength: 200, autocomplete: 'off', placeholder: T.ctSayPh, value: (prev[x.id] && prev[x.id].note) || '' }); says[x.id] = i; return i; };
   const card = h('div', { class: 'card', id: 'ctResult' }); root.appendChild(card);
   /* R31C-08: the count result (a reason for every missing laptop, the PIN) is work in progress: no update reload while it is on screen, and
      leaving it after something was chosen or typed asks first */
   S.hold = () => true; card.addEventListener('input', () => { S.dirty = true; }); card.addEventListener('change', () => { S.dirty = true; });
   card.appendChild(h('h2', { text: T.ctMissing }));
   if (!missing.length) card.appendChild(note(T.ctMissingNone, 'ok'));
-  else card.appendChild(simpleTable([{ k: 'id', l: T.cRef, main: true }, { k: 'info', l: T.ctInfo, main: true }, { k: 'reason', l: T.ctReason, el: x => { const s = h('select', { 'aria-label': T.ctReason + ' ' + x.id }); s.appendChild(h('option', { value: '', text: T.select })); opts('MISSING_REASON').forEach(o => s.appendChild(h('option', { value: o.v, text: o.t }))); selects[x.id] = s; return s; } }], missing));
-  if (extra.length) { card.appendChild(h('h2', { text: T.ctExtra })); card.appendChild(h('p', { class: 'hint', text: T.ctExtraHint })); card.appendChild(simpleTable([{ k: 'id', l: T.cRef, main: true }, { k: 'info', l: T.ctInfo }], extra)); }
+  else { card.appendChild(h('p', { class: 'hint', text: T.ctSayHint })); card.appendChild(simpleTable([{ k: 'id', l: T.cRef, main: true }, { k: 'info', l: T.ctInfo, main: true, el: infoEl }, { k: 'reason', l: T.ctReason, el: x => reasonEl(x, 'MISSING_REASON') }, { k: 'note', l: T.ctSay, el: noteEl }], missing)); }
+  if (extra.length) { card.appendChild(h('h2', { text: T.ctExtra })); card.appendChild(h('p', { class: 'hint', text: T.ctExtraHint }));
+    card.appendChild(simpleTable([{ k: 'id', l: T.cRef, main: true }, { k: 'info', l: T.ctInfo, main: true, el: infoEl }].concat(daily ? [{ k: 'reason', l: T.ctReason, el: x => reasonEl(x, 'EXTRA_REASON') }, { k: 'note', l: T.ctSay, el: noteEl }] : []), extra)); }
   if (unknown.length) { card.appendChild(h('h2', { text: T.ctUnknown })); card.appendChild(h('p', { text: unknown.map(u => (typeof u === 'string' ? u : u.code || u.id)).join(', ') })); }
   const notCounted = c.kind === 'ACCESSORY' && Array.isArray(r.notCounted) ? r.notCounted : [], ncIn = {};
   if (notCounted.length) { card.appendChild(h('h2', { text: T.ctAccNotCounted })); card.appendChild(simpleTable([{ k: 'item', l: T.acItem, main: true }, { k: 'qty', l: T.ctAccQty, el: a => { const i = h('input', { type: 'text', inputmode: 'numeric', class: 'num', 'aria-label': T.ctAccQty + ' ' + a.item, autocomplete: 'off', maxlength: 5 }); i.addEventListener('input', () => { i.value = digits(i.value); }); ncIn[a.itemId] = i; return i; } }], notCounted)); }
@@ -155,6 +162,11 @@ function countResult(root, c, r) {
   const b = btn(T.ctClose, async () => {
     if (b.dataset.busy) return; err.hidden = true; const reasons = {};
     for (const x of missing) { const v = selects[x.id] ? selects[x.id].value : ''; if (!v) { err.textContent = fmt(T.ctReasonNeeded, { id: x.id }); err.hidden = false; selects[x.id].focus(); return; } reasons[x.id] = v; }
+    const extraReasons = {}, notes = {}, stop = (msg, el) => { err.textContent = msg; err.hidden = false; el.focus(); };
+    if (daily) {
+      for (const x of extra) { const v = selects[x.id] ? selects[x.id].value : ''; if (!v) { stop(fmt(T.ctReasonNeeded, { id: x.id }), selects[x.id]); return; } extraReasons[x.id] = v; }
+      for (const x of missing.concat(extra)) { const t = says[x.id].value.trim(); if (t.length < 3 && (reasons[x.id] || extraReasons[x.id] === 'EX_OTHER')) { stop(fmt(T.ctSayNeeded, { id: x.id }), says[x.id]); return; } if (t) notes[x.id] = t; }
+    }
     if (notCounted.some(a => ncIn[a.itemId].value === '')) { err.textContent = T.ctAccNeed; err.hidden = false; return; }
     const bad = F.check(); if (bad) { err.textContent = bad; err.hidden = false; return; }
     const v = F.get(); b.dataset.busy = '1'; b.disabled = true;
@@ -165,7 +177,7 @@ function countResult(root, c, r) {
     let ncAt = 0;
     const x = await U.run(async () => {
       for (; ncAt < notCounted.length; ncAt++) { const a = notCounted[ncAt], q = await api('count.scan', { countId: c.countId, code: a.itemId, itemId: a.itemId, qty: Number(ncIn[a.itemId].value), input: 'TYPED' }); if (!q.ok) return Object.assign({}, q, { msg: a.item + ': ' + q.msg }); }
-      return api('count.close', { countId: c.countId, reasons, noSticker: v.noSticker || 0, pin: v.pin });
+      return api('count.close', Object.assign({ countId: c.countId, reasons, noSticker: v.noSticker || 0, pin: v.pin }, daily ? { notes, extraReasons } : {}));
     }, b); delete b.dataset.busy; b.disabled = false;
     if (!x.ok) { if (x.code === 'AUTH_PIN_WRONG') F.mark('pin', ''); err.textContent = x.msg; err.hidden = false; return; }
     const s = x.summary || {}; notify(T.ctClosed + ' ' + fmt(T.ctSummary, { expected: s.expected == null ? '–' : s.expected, found: s.found == null ? '–' : s.found, missing: s.missing == null ? missing.length : s.missing, extra: s.extra == null ? extra.length : s.extra }), 'ok');

@@ -18,7 +18,7 @@ const HOME_TILES = [
   ['scan', 'tScan', () => true], ['stock', 'tStock', () => has('stock.view')], ['sell', 'tSell', () => has('sale.create')], ['sales', 'tSales', () => has('sale.view') || has('sale.confirm') || has('sale.create') || has('sale.request')],
   ['reservations', 'tReserve', () => has('reserve') || has('sale.request')], ['exchanges', 'tExchange', () => has('exchange.entry') || has('exchange.value')], ['jobs', 'tJobs', () => has('job.view') || has('job.status')],
   ['parts', 'tParts', () => has('parts.view') || has('parts')], ['acc', 'tAcc', () => has('acc')], ['receive', 'tReceive', () => has('receive')], ['po', 'tPo', () => has('po')],
-  ['dealers', 'tDealers', () => has('dealer.view') || has('po') || has('dealer.add')], ['outside', 'tOutside', () => has('outside')], ['count', 'tCount', () => has('count')], ['cycle', 'tCycle', () => has('scan') || has('sheet.submit')],
+  ['dealers', 'tDealers', () => has('dealer.view') || has('po') || has('dealer.add')], ['outside', 'tOutside', () => has('outside')], ['count', 'tCount', () => has('count')], ['countdiff', 'cdTitle', () => has('dash')], ['cycle', 'tCycle', () => has('scan') || has('sheet.submit')],
   ['rota', 'tRota', () => has('rota')], ['approvals', 'tApprovals', () => has('approve')], ['alerts', 'tAlerts', () => has('dash')], ['dash', 'tDash', () => has('dash')], ['reports', 'tReports', () => has('dash')],
   ['bulk', 'tBulk', () => has('stock.bulk')], ['staff', 'tStaff', () => has('admin.users')], ['devices', 'tDevices', () => has('admin.devices')], ['settings', 'tSettings', () => has('admin.config')],
   ['log', 'tLog', () => has('admin.log')], ['pin', 'tPin', () => true], ['fp', 'tFp', () => typeof PK === 'object' && PK.roleOk(S.me) && PK.supported()]
@@ -42,8 +42,8 @@ VIEWS.home = {
   render(root) {
     /* GJ App 5 (owner 9 Dec 2026): the role's daily actions first (icon tiles), then the to-do list; notices and the activity log below */
     root.appendChild(h('div', { class: 'home-head' }, h('h1', { class: 'welcome', text: fmt(T.welcome, { name: S.me.name }) }), h('p', { class: 'home-sub', text: homeSubline() })));
-    const banners = h('div'), todoBox = h('div'), tiles = h('div', { class: 'tiles home-tiles' }), acts = h('div');
-    append(root, [h('div', { class: 'home-grid' }, h('div', { class: 'home-main' }, tiles, todoBox), h('div', { class: 'home-side' }, banners, acts))]);
+    const banners = h('div'), todoBox = h('div'), diffBox = h('div', { id: 'homeCountDiff' }), tiles = h('div', { class: 'tiles home-tiles' }), acts = h('div');
+    append(root, [h('div', { class: 'home-grid' }, h('div', { class: 'home-main' }, tiles, todoBox, diffBox), h('div', { class: 'home-side' }, banners, acts))]);
     const badges = {};
     const tile = (key, label, n, cls) => h('button', { type: 'button', class: 'tile' + (cls ? ' ' + cls : ''), dataset: { view: key } }, icon(TILE_ICON[key] || key), h('span', { class: 'tile-l', text: label }), n ? h('span', { class: 'badge', text: badgeText(n), 'aria-label': String(n) }) : null);
     const drawTiles = () => { clear(tiles); const main = homeMain();
@@ -79,6 +79,7 @@ VIEWS.home = {
       ac.appendChild(simpleTable([{ k: 'at', l: T.cAt, v: a => a.at || a.time || '', fmt: fmtDT }, { k: 'text', l: T.cAction, v: a => a.text || humanAction(a.action) }, { k: 'ref', l: T.cRef, main: true }], r.myActions || [], { empty: T.myActionsNone }));
       acts.appendChild(ac);
     });
+    countDiffHome(diffBox).catch(() => { /* Home works without it */ }); /* round 148 */
   }
 };
 VIEWS.more = {
@@ -90,7 +91,7 @@ VIEWS.more = {
     tiles.addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) go(b.dataset.view, b.querySelector('.badge') ? ({ sales: 'unconfirmed', stock: 'transit', jobs: 'slips' }[b.dataset.view] || '') : ''); }); /* owner 18 Dec 2026: a Sales tile with a number opens the sales waiting for confirmation */
   }
 };
-const TILE_ICON = { dash: 'reports', daymoney: 'daymoney', dayclose: 'dayclose', fp: 'fp' };
+const TILE_ICON = { countdiff: 'count', dash: 'reports', daymoney: 'daymoney', dayclose: 'dayclose', fp: 'fp' };
 function homeSubline() { const d = new Date(); return [['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(), S.me ? lbl('ROLE', S.me.role) + (S.me.section ? ' · ' + lbl('SECTION', S.me.section) : '') : ''].filter(Boolean).join(' · '); }
 Object.assign(T, { notices: 'Notices', tMore: 'More', cAt: 'Date / time', cAction: 'Action', cRef: 'Reference', cBy: 'By' });
 
