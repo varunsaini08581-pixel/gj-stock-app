@@ -17,7 +17,7 @@ Object.assign(T, {
 const HOME_TILES = [
   ['scan', 'tScan', () => true], ['stock', 'tStock', () => has('stock.view')], ['sell', 'tSell', () => has('sale.create')], ['sales', 'tSales', () => has('sale.view') || has('sale.confirm') || has('sale.create') || has('sale.request')],
   ['reservations', 'tReserve', () => has('reserve') || has('sale.request')], ['exchanges', 'tExchange', () => has('exchange.entry') || has('exchange.value')], ['jobs', 'tJobs', () => has('job.view') || has('job.status')],
-  ['handover', 'hoTitle', () => has('job.handover') && isRealMgr()], ['money', 'moTitle', () => has('own.money') && isAdmin()], ['parts', 'tParts', () => has('parts.view') || has('parts')], ['acc', 'tAcc', () => has('acc')], ['receive', 'tReceive', () => has('receive')], ['po', 'tPo', () => has('po')],
+  ['handover', 'hoTitle', () => has('job.handover') && isRealMgr()], ['money', 'moTitle', () => has('own.money') && isAdmin()], ['udhaar', 'udTitle', () => has('own.money') && isAdmin()], ['expenses', 'xpTitle', () => has('own.money') && isAdmin()], ['parts', 'tParts', () => has('parts.view') || has('parts')], ['acc', 'tAcc', () => has('acc')], ['receive', 'tReceive', () => has('receive')], ['po', 'tPo', () => has('po')],
   ['dealers', 'tDealers', () => has('dealer.view') || has('po') || has('dealer.add')], ['outside', 'tOutside', () => has('outside')], ['count', 'tCount', () => has('count')], ['countdiff', 'cdTitle', () => has('dash')], ['cycle', 'tCycle', () => has('scan') || has('sheet.submit')],
   ['rota', 'tRota', () => has('rota')], ['approvals', 'tApprovals', () => has('approve')], ['alerts', 'tAlerts', () => has('dash')], ['dash', 'tDash', () => has('dash')], ['reports', 'tReports', () => has('dash')],
   ['bulk', 'tBulk', () => has('stock.bulk')], ['staff', 'tStaff', () => has('admin.users')], ['devices', 'tDevices', () => has('admin.devices')], ['settings', 'tSettings', () => has('admin.config')],
@@ -26,10 +26,10 @@ const HOME_TILES = [
 /* R89 (owner 30 Nov): fewer tiles on Home - the main ones by role; every other tile the person may use is under "More" */
 const HOME_MAIN_MGR = ['scan', 'stock', 'sell', 'sales', 'approvals', 'alerts', 'jobs', 'dash'], HOME_MAIN_STAFF = ['scan', 'stock', 'sell', 'sales', 'jobs', 'outside', 'cycle']; /* owner 1 Dec: technicians send laptops outside daily */
 const HOME_IN_VIEW = { exchanges: 1, reservations: 1, outside: 1, reports: 1 }; /* reached from Sell, Sales, Stock and Reports */
-const homeMain = () => (isMgr() ? (role() === 'MANAGER' ? ['handover'].concat(HOME_MAIN_MGR) : ['money'].concat(HOME_MAIN_MGR, ['handover'])) : HOME_MAIN_STAFF); /* round 150: the manager's first tile */
+const homeMain = () => (isMgr() ? (role() === 'MANAGER' ? ['handover'].concat(HOME_MAIN_MGR) : ['money', 'udhaar', 'expenses'].concat(HOME_MAIN_MGR, ['handover'])) : HOME_MAIN_STAFF); /* round 150: the manager's first tile */
 const homeMore = () => HOME_TILES.filter(t => homeMain().indexOf(t[0]) < 0 && !HOME_IN_VIEW[t[0]] && t[2]());
 const TODO_VIEW = { PARTS_COUNT_DUE: 'count', EXEMPT_SIGHT: 'stock', DAY_CLOSE: 'dayclose', ROTA_NOT_SET: 'rota', CYCLE_RESPONSIBLE_ABSENT: 'rota', TODO: '', SCAN_DUE: 'cycle', SPOT_CHECK: 'cycle', HANDOVER_ACCEPT: 'stock', COUNT_TURN: 'count', CYCLE_RESPONSIBLE: 'cycle', SLIPS_NOT_SENT: 'jobs', UNCONFIRMED_SALES: 'sales', APPROVALS: 'approvals', REVIEW_AUTO: 'approvals', ALERTS: 'alerts', SALE_REQUESTS: 'reservations' };
-const TILE_BADGE = { approvals: 'approvals', alerts: 'alerts', sales: 'unconfirmed', jobs: 'slips', handover: 'stuckJobs', money: 'noPrice', stock: 'handovers', reservations: 'saleRequests' };
+const TILE_BADGE = { approvals: 'approvals', alerts: 'alerts', sales: 'unconfirmed', jobs: 'slips', handover: 'stuckJobs', money: 'noPrice', udhaar: 'udhaarDue', stock: 'handovers', reservations: 'saleRequests' };
 function fmtDue(s) { const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(String(s || '')); if (!m) return s || T.notSet; const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])); return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()] + ' ' + m[3] + ' ' + MONTHS[Number(m[2]) - 1] + ', ' + m[4] + ':' + m[5]; }
 function cycleLine(c) {
   const who = !c.responsible || !c.responsible.userId ? (c.sections && c.sections.length ? T.perSection : T.notAssigned) : (S.me && c.responsible.userId === S.me.userId ? T.you : c.responsible.name); /* UI-06 */
@@ -91,7 +91,7 @@ VIEWS.more = {
     tiles.addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) go(b.dataset.view, b.querySelector('.badge') ? ({ sales: 'unconfirmed', stock: 'transit', jobs: 'slips' }[b.dataset.view] || '') : ''); }); /* owner 18 Dec 2026: a Sales tile with a number opens the sales waiting for confirmation */
   }
 };
-const TILE_ICON = { handover: 'jobs', money: 'rupee', countdiff: 'count', dash: 'reports', daymoney: 'daymoney', dayclose: 'dayclose', fp: 'fp' };
+const TILE_ICON = { handover: 'jobs', money: 'rupee', udhaar: 'swap', expenses: 'sales', countdiff: 'count', dash: 'reports', daymoney: 'daymoney', dayclose: 'dayclose', fp: 'fp' };
 function homeSubline() { const d = new Date(); return [['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getDay()] + ', ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(), S.me ? lbl('ROLE', S.me.role) + (S.me.section ? ' · ' + lbl('SECTION', S.me.section) : '') : ''].filter(Boolean).join(' · '); }
 Object.assign(T, { notices: 'Notices', tMore: 'More', cAt: 'Date / time', cAction: 'Action', cRef: 'Reference', cBy: 'By' });
 

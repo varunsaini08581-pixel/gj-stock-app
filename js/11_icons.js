@@ -33,6 +33,7 @@ const ICON_PATHS = {
   more: ['M5 5h4v4H5z', 'M15 5h4v4h-4z', 'M5 15h4v4H5z', 'M15 15h4v4h-4z'],
   dayclose: ['M3 7h18v12H3z', 'M3 11h18', 'M16 15h2'],
   daymoney: ['M6 4h12', 'M6 8h12', 'M15 21 6 12h3a4 4 0 0 0 0-8'],
+  swap: ['M7 7h13', 'M16 3l4 4-4 4', 'M17 17H4', 'M8 13l-4 4 4 4'],
   rupee: ['M6 4h12', 'M6 9h12', 'M6 4h4a4.5 4.5 0 0 1 0 9H6l8 7'],
   home: ['M3 10l9-7 9 7v11H3z', 'M9 21v-7h6v7'],
   search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16', 'M21 21l-4.3-4.3'],
