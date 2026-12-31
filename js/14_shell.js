@@ -141,7 +141,14 @@ function armIdle() {
   if (S.me && !S.locked) idleTimer = setTimeout(tick, idleMs());
 }
 ['keydown', 'pointerdown', 'input'].forEach(ev => document.addEventListener(ev, e => { if (!S.me || S.locked) return; if (idleCheck()) { if (e.cancelable) e.preventDefault(); e.stopPropagation(); } else armIdle(); }, true));
-document.addEventListener('visibilitychange', () => { idleCheck(); });
+/* round 150 (owner 31 Dec 2026): on the manager's phone the app opens with his fingerprint only - also after it was in the background for more than a minute */
+const AWAY_MS = 60000; let hidAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { hidAt = Date.now(); return; }
+  const away = hidAt ? Date.now() - hidAt : 0; hidAt = 0;
+  if (away > AWAY_MS && S.me && !S.locked && S.me.role === 'MANAGER' && PK.mine()) { lockScreen('idle'); return; }
+  idleCheck();
+});
 ['focus', 'pageshow', 'resume'].forEach(ev => window.addEventListener(ev, () => { idleCheck(); }));
 setInterval(idleCheck, 15000);
 function lockScreen(reason) {
@@ -161,7 +168,7 @@ function lockScreen(reason) {
     fb ? h('div', { class: 'btns fp-row' }, fb) : null, h('div', { class: 'foot-btns' }, btn(T.otherUser, signOutLocal, 'sec'), b)));
   let done, busy = false; lockP = new Promise(r => { done = r; });
   F.f.pin.inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!e.repeat) tryUnlock(); } });
-  soon(() => F.f.pin.inp.focus());
+  soon(() => (fb && S.me.role === 'MANAGER' && document.visibilityState === 'visible' ? fpUnlock() : F.f.pin.inp.focus())); /* round 150: the fingerprint is asked at once */
   async function tryUnlock() {
     if (busy) return; const bad = F.check(); if (bad) { err.textContent = bad; err.hidden = false; return; }
     busy = true; b.disabled = true; err.hidden = true;
